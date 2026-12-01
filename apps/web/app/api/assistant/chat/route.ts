@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   }
 
   const perms = (session.user as { permissions?: string[] }).permissions ?? [];
-  if (perms.length > 0 && !perms.includes(p.dashboard.basic)) {
+  if (perms.length > 0 && !perms.includes(p.dashboard.basic.key)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
