@@ -39,8 +39,11 @@ export type MoneyProps = {
   kind?: TransactionKind;
   /** Estimated amount: prefixes `~`. */
   approx?: boolean;
-  /** Dims `$` and cents. Default true for `hero`, false otherwise. */
-  dimCents?: boolean;
+  /**
+   * Dims `$` and cents. Default true for `hero`, false otherwise.
+   * `"small"` keeps `$` in ink and only shrinks and dims the cents.
+   */
+  dimCents?: boolean | "small";
   /** Drops `.00` (plan figures: `of $3,300`). */
   trimZeroCents?: boolean;
   /** Whole amount in muted ink (empty states: `$0.00`). */
@@ -205,7 +208,8 @@ export function Money({
   const s = splitAmount(locale, Math.abs(value), currency, trimZeroCents);
   const hero = surface === "hero";
   const tinted = surface === "tinted";
-  const dim = dimCents ?? size === "hero";
+  const smallCents = dimCents === "small";
+  const dim = !smallCents && (dimCents ?? size === "hero");
   const dimText = tinted
     ? "opacity-65"
     : hero
@@ -273,7 +277,13 @@ export function Money({
         <>
           {s.symbolBefore}
           {s.whole}
-          {s.cents}
+          {smallCents && s.cents ? (
+            <span className={cn("text-[0.72em] leading-none font-medium", !muted && dimText)}>
+              {s.cents}
+            </span>
+          ) : (
+            s.cents
+          )}
           {s.after}
         </>
       )}

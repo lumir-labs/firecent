@@ -49,7 +49,7 @@ Server-compatible unless marked *client*. Every list/figure component has a
 
 | Component | Key props | Use (SPEC) |
 |---|---|---|
-| `Money` | `value`, `currency`, `size` hero·sheet·card·row-strong·row·inline, `tone` movement·upcoming·plain, `kind`, `approx`, `dimCents`, `trimZeroCents`, `muted`, `weight`, `converted`, `surface` | **Only** place that decides sign/color/format (§4.2). Also `formatMoneyText()` for aria-labels |
+| `Money` | `value`, `currency`, `size` hero·sheet·card·row-strong·row·inline, `tone` movement·upcoming·plain, `kind`, `approx`, `dimCents` true·"small", `trimZeroCents`, `muted`, `weight`, `converted`, `surface` | **Only** place that decides sign/color/format (§4.2). Also `formatMoneyText()` for aria-labels |
 | `ChangeLine` | `value`, `currency`, `context`, `surface` | Change under a hero figure (E4) |
 | `Sparkline` | `points`, `ariaLabel`, `surface`, `showDot`, `className` (height) | Trend line, `role="img"` (E5) |
 | `SplitBar` | `shared`, `onlyYou`, `currency`, `hrefShared`, `hrefOnlyYou`, `surface` | Shared / Only you split (E6) |

@@ -30,6 +30,8 @@ export type ResolvedFinish = {
   kind: "metallic" | "solid";
   /** Rich gradient used for credit cards, metallic finishes, and detail hero cards. */
   cardBackground: string;
+  /** Horizontal fill for thin bars. It ends in the stop where `ink` reads best. */
+  barBackground: string;
   /** Solid accent swatch used for dots, borders, and bank account badges. */
   accent: string;
   /** High-contrast foreground text color on top of `cardBackground`. */
@@ -55,6 +57,7 @@ export const METALLIC_FINISHES: {
       kind: "metallic",
       cardBackground:
         "linear-gradient(135deg, #b8861b 0%, #ebd282 42%, #d4a63a 70%, #996c14 100%)",
+      barBackground: "linear-gradient(90deg, #b8861b 0%, #ebd282 100%)",
       accent: "#c9982e",
       ink: "#261903",
       mutedInk: "rgba(38, 25, 3, 0.72)",
@@ -70,6 +73,7 @@ export const METALLIC_FINISHES: {
       kind: "metallic",
       cardBackground:
         "linear-gradient(135deg, #7c899b 0%, #e5ebf1 44%, #b6c2d0 72%, #64748b 100%)",
+      barBackground: "linear-gradient(90deg, #7c899b 0%, #e5ebf1 100%)",
       accent: "#94a3b8",
       ink: "#0f172a",
       mutedInk: "rgba(15, 23, 42, 0.70)",
@@ -85,6 +89,7 @@ export const METALLIC_FINISHES: {
       kind: "metallic",
       cardBackground:
         "linear-gradient(135deg, #3b4656 0%, #b8c4d4 44%, #64748b 72%, #293342 100%)",
+      barBackground: "linear-gradient(90deg, #3b4656 0%, #b8c4d4 100%)",
       accent: "#64748b",
       ink: "#0b1220",
       mutedInk: "rgba(11, 18, 32, 0.72)",
@@ -100,6 +105,7 @@ export const METALLIC_FINISHES: {
       kind: "metallic",
       cardBackground:
         "linear-gradient(135deg, #a66253 0%, #f0ccc2 44%, #cf9082 72%, #86493c 100%)",
+      barBackground: "linear-gradient(90deg, #a66253 0%, #f0ccc2 100%)",
       accent: "#c47f70",
       ink: "#29100a",
       mutedInk: "rgba(41, 16, 10, 0.72)",
@@ -115,6 +121,7 @@ export const METALLIC_FINISHES: {
       kind: "metallic",
       cardBackground:
         "linear-gradient(135deg, #2b3446 0%, #141c2c 48%, #090e18 100%)",
+      barBackground: "linear-gradient(90deg, #2b3446 0%, #141c2c 100%)",
       accent: "#1e293b",
       ink: "#f8fafc",
       mutedInk: "rgba(248, 250, 252, 0.70)",
@@ -177,6 +184,9 @@ function buildSolidFinish(key: string, hex: string): ResolvedFinish {
     key,
     kind: "solid",
     cardBackground: `linear-gradient(135deg, ${top} 0%, ${hex} 50%, ${bottom} 100%)`,
+    barBackground: light
+      ? `linear-gradient(90deg, ${hex} 0%, ${top} 100%)`
+      : `linear-gradient(90deg, ${top} 0%, ${hex} 45%, ${bottom} 100%)`,
     accent: hex,
     ink: light ? "#0b1220" : "#ffffff",
     mutedInk: light ? "rgba(11, 18, 32, 0.72)" : "rgba(255, 255, 255, 0.78)",
