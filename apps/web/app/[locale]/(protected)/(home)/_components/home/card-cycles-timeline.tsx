@@ -1,15 +1,28 @@
 "use client";
 
+import { CalendarPlus, Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useState, type ReactNode } from "react";
 
 import {
   AccountSwatch,
+  Money,
   SectionHeader,
   formatMoneyText,
 } from "@/components/finance";
 import { Card } from "@/components/ui/card";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
+
+import {
+  ALERT_TINT,
+  CycleScale,
+  CycleTrack,
+  getCycleLane,
+  getDueAlert,
+} from "./card-cycle-bar";
+import { getWindowDays } from "./card-cycle-layout";
 
 export type CardTimelineItem = {
   id: number;
@@ -32,18 +45,67 @@ export type CardTimelineItem = {
   dueInDays: number | null;
 };
 
-function formatShortDate(iso: string, locale: string): string {
+type Metric = "min" | "cash" | "interest";
+
+const METRICS: Metric[] = ["min", "cash", "interest"];
+
+/** Date tile · content. The footer reuses it so the scale lines up with the tracks. */
+const ROW_GRID =
+  "grid grid-cols-[36px_minmax(0,1fr)] gap-x-2.5 px-3 @md:grid-cols-[40px_minmax(0,1fr)] @md:gap-x-3 @md:px-4";
+
+function formatDate(
+  iso: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): string {
   const [y, m, d] = iso.split("-").map(Number);
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)));
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" })
+    .format(new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)))
+    .replace(/\.$/, "");
 }
 
-function clampPct(days: number, windowDays: number): number {
-  const raw = (days / Math.max(1, windowDays)) * 100;
-  return Math.max(3, Math.min(97, raw));
+const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
+
+/** Next payment first, then debt without a date, then paid-off cards. */
+function getPaymentRank(card: CardTimelineItem): number {
+  if (card.debt <= 0) return Number.MAX_SAFE_INTEGER;
+  return card.dueInDays ?? Number.MAX_SAFE_INTEGER - 1;
+}
+
+function DateTile({ card }: { card: CardTimelineItem }) {
+  const locale = useLocale();
+  const alert = getDueAlert(card);
+  const paidOff = card.debt <= 0;
+
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid h-10 w-full place-content-center justify-items-center rounded-[10px] leading-none",
+        alert ? ALERT_TINT[alert] : "bg-muted dark:bg-secondary",
+      )}
+    >
+      {paidOff ? (
+        <Check className="size-4 text-positive" />
+      ) : card.nextDueDate == null ? (
+        <CalendarPlus className="size-4 text-muted-foreground" />
+      ) : (
+        <>
+          <span className="num text-[15px] font-semibold">
+            {formatDate(card.nextDueDate, locale, { day: "numeric" })}
+          </span>
+          <span
+            className={cn(
+              "mt-[3px] text-[10px] font-medium",
+              alert ? "opacity-80" : "text-muted-foreground",
+            )}
+          >
+            {formatDate(card.nextDueDate, locale, { weekday: "short" })}
+          </span>
+        </>
+      )}
+    </span>
+  );
 }
 
 export function CardCyclesTimeline({
@@ -55,32 +117,99 @@ export function CardCyclesTimeline({
 }) {
   const locale = useLocale();
   const t = useTranslations("HomeV2.cardTimeline");
+  const [metric, setMetric] = useState<Metric>("min");
 
   if (cards.length === 0) return null;
 
-  const sameCurrencyCards = cards.filter((c) => c.currency === primaryCurrency);
-  const totalMinPayment = sameCurrencyCards.reduce(
-    (sum, c) => sum + c.estimatedMinPayment,
-    0,
-  );
-  const cardsWithInterest = sameCurrencyCards.filter(
-    (c) => c.estimatedInterest != null,
-  );
-  const totalInterest = cardsWithInterest.reduce(
-    (sum, c) => sum + (c.estimatedInterest ?? 0),
-    0,
-  );
-  const hasAnyInterestConfig = cardsWithInterest.length > 0;
+  const metricLabels: Record<Metric, string> = {
+    min: t("metricMin"),
+    cash: t("metricCash"),
+    interest: t("metricInterest"),
+  };
 
-  // Shared horizontal scale across all cards so matching dates align vertically
-  const sharedWindowDays = Math.max(
-    30,
-    ...cards.map((c) => Math.max(c.cutoffInDays ?? 0, c.dueInDays ?? 0)),
+  const sorted = [...cards].sort(
+    (a, b) => getPaymentRank(a) - getPaymentRank(b) || b.debt - a.debt,
   );
-  const midDays = Math.round(sharedWindowDays / 2);
 
-  const shortCountdown = (days: number) =>
-    days <= 0 ? t("today") : days === 1 ? t("tomorrow") : `${days}d`;
+  // One scale for every row, so matching dates line up vertically.
+  const windowDays = getWindowDays(
+    sorted.flatMap((c) => [c.cutoffInDays, c.debt > 0 ? c.dueInDays : null]),
+  );
+  const hasLanes = sorted.some((c) => getCycleLane(c, windowDays) != null);
+
+  // Totals never mix currencies.
+  const totalCards = sorted.filter((c) => c.currency === primaryCurrency);
+
+  const getSummary = (): { total: number | null; caption: string } => {
+    if (metric === "cash") {
+      const missing = totalCards.some(
+        (c) => c.cashPayment == null && c.debt > 0,
+      );
+      return {
+        total: sum(totalCards.map((c) => c.cashPayment ?? c.debt)),
+        caption: missing ? t("cashCaptionMixed") : t("cashCaption"),
+      };
+    }
+    if (metric === "interest") {
+      const known = totalCards.flatMap((c) => c.estimatedInterest ?? []);
+      return known.length > 0
+        ? { total: sum(known), caption: t("interestCaption") }
+        : { total: null, caption: t("noApr") };
+    }
+    return {
+      total: sum(totalCards.map((c) => c.estimatedMinPayment)),
+      caption: t("minCaption", {
+        count: totalCards.filter((c) => c.estimatedMinPayment > 0).length,
+      }),
+    };
+  };
+
+  const getAmount = (
+    card: CardTimelineItem,
+  ): { value: ReactNode; detail?: string; title?: string } => {
+    const amount = (value: number, approx: boolean) => (
+      <Money
+        value={value}
+        currency={card.currency}
+        approx={approx && value > 0}
+        dimCents="small"
+      />
+    );
+    const status = (label: string) => (
+      <span className="text-[13px] text-positive">{label}</span>
+    );
+
+    if (card.debt <= 0) return { value: status(t("paidOff")) };
+    if (metric === "cash") {
+      const installments = card.installmentsMonthly ?? 0;
+      return {
+        value: amount(card.cashPayment ?? card.debt, false),
+        detail:
+          card.cashPayment == null
+            ? t("balanceLabel")
+            : installments > 0
+              ? t("installmentsInline", {
+                  amount: formatMoneyText(locale, installments, card.currency),
+                })
+              : undefined,
+      };
+    }
+    if (metric === "interest") {
+      return card.estimatedInterest == null
+        ? { value: <span className="text-muted-foreground">—</span> }
+        : {
+            value: amount(card.estimatedInterest, true),
+            title: t("interestTooltip", { days: String(card.cycleDays) }),
+          };
+    }
+    if (card.minPaymentCovered) return { value: status(t("covered")) };
+    return {
+      value: amount(card.estimatedMinPayment, true),
+      title: t("minPaymentTooltip"),
+    };
+  };
+
+  const summary = getSummary();
 
   return (
     <section className="flex flex-col gap-2.5">
@@ -89,349 +218,163 @@ export function CardCyclesTimeline({
         action={{ label: t("manage"), href: "/accounts" }}
       />
 
-      <Card variant="plain" className="overflow-hidden">
-        {/* Compact summary + shared timeline scale header */}
-        <div className="border-b bg-muted/30 px-3.5 pt-2.5 pb-2">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px]">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-muted-foreground">
-                {t("totalMinPayment")}
-              </span>
-              <span className="num font-semibold text-foreground">
-                {totalMinPayment > 0 ? "~" : ""}
-                {formatMoneyText(locale, totalMinPayment, primaryCurrency, {
-                  tone: "plain",
-                })}
-              </span>
-            </div>
-            {hasAnyInterestConfig && (
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-muted-foreground">
-                  {t("estInterestTotal")}
-                </span>
-                <span
-                  className={cn(
-                    "num font-semibold",
-                    totalInterest > 0
-                      ? "text-amber-600 dark:text-amber-400"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  {totalInterest > 0 ? "~" : ""}
-                  {formatMoneyText(locale, totalInterest, primaryCurrency, {
-                    tone: "plain",
-                  })}
-                </span>
-              </div>
-            )}
+      <Card variant="plain" className="@container overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b px-3 py-3 @md:px-4">
+          <div aria-live="polite" className="min-w-0">
+            <p className="text-[24px] leading-tight font-bold tracking-[-0.025em]">
+              {summary.total == null ? (
+                "—"
+              ) : (
+                <Money
+                  value={summary.total}
+                  currency={primaryCurrency}
+                  approx={metric !== "cash" && summary.total > 0}
+                  dimCents="small"
+                />
+              )}
+            </p>
+            <p className="text-[12px] text-muted-foreground">
+              {summary.caption}
+            </p>
           </div>
 
-          <div
-            aria-hidden="true"
-            className="num mt-1.5 flex items-center justify-between text-[10px] font-medium tracking-wide text-muted-foreground/65"
+          <ToggleGroup
+            variant="segmented"
+            value={[metric]}
+            onValueChange={(value: string[]) => {
+              const next = METRICS.find((m) => m === value[0]);
+              if (next) setMetric(next);
+            }}
+            aria-label={t("metricLabel")}
+            className="h-10 @md:w-auto"
           >
-            <span className="capitalize">{t("today")}</span>
-            <span>+{midDays}d</span>
-            <span>+{sharedWindowDays}d</span>
-          </div>
+            {METRICS.map((m) => (
+              <ToggleGroupItem
+                key={m}
+                value={m}
+                className="text-[13px] dark:aria-pressed:bg-foreground/12 dark:aria-pressed:hover:bg-foreground/12"
+              >
+                {metricLabels[m]}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </div>
 
-        {/* Per-card compact rows on a shared horizontal calendar rail */}
-        <div className="divide-y divide-border/60">
-          {cards.map((card) => {
-            const hasCutoff =
-              card.nextCutoffDate != null && card.cutoffInDays != null;
-            const hasDue = card.nextDueDate != null && card.dueInDays != null;
-            const hasDates = hasCutoff || hasDue;
-
-            const cutoffPct = hasCutoff
-              ? clampPct(card.cutoffInDays!, sharedWindowDays)
-              : null;
-            const duePct = hasDue
-              ? clampPct(card.dueInDays!, sharedWindowDays)
-              : null;
-
-            const isUrgentDue =
-              card.debt > 0 && card.dueInDays != null && card.dueInDays <= 3;
-            const isSoonDue =
-              card.debt > 0 &&
-              card.dueInDays != null &&
-              card.dueInDays > 3 &&
-              card.dueInDays <= 7;
-
-            const soonestPct =
-              cutoffPct != null && duePct != null
-                ? Math.min(cutoffPct, duePct)
-                : (duePct ?? cutoffPct ?? 0);
-
-            const events: {
-              kind: "cutoff" | "payment";
-              days: number;
-              date: string;
-            }[] = [];
-            if (hasCutoff) {
-              events.push({
-                kind: "cutoff",
-                days: card.cutoffInDays!,
-                date: card.nextCutoffDate!,
-              });
-            }
-            if (hasDue) {
-              events.push({
-                kind: "payment",
-                days: card.dueInDays!,
-                date: card.nextDueDate!,
-              });
-            }
-            events.sort((a, b) => a.days - b.days);
-
-            const paymentBarColor = isUrgentDue
-              ? "bg-destructive"
-              : isSoonDue
-                ? "bg-amber-500 dark:bg-amber-400"
-                : "bg-primary";
-            const paymentTextColor = isUrgentDue
-              ? "text-destructive"
-              : isSoonDue
-                ? "text-amber-600 dark:text-amber-400"
-                : "text-foreground";
-            const progressFillColor = isUrgentDue
-              ? "from-destructive/15 to-destructive/40"
-              : isSoonDue
-                ? "from-amber-500/15 to-amber-500/40"
-                : "from-primary/12 to-primary/35";
-
-            const metaParts: string[] = [];
-            if (card.cashPayment != null) {
-              metaParts.push(
-                t("cashPaymentInline", {
-                  amount: formatMoneyText(
-                    locale,
-                    card.cashPayment,
-                    card.currency,
-                    { tone: "plain" },
-                  ),
-                }),
-              );
-            } else if (card.debt > 0) {
-              metaParts.push(
-                t("balanceInline", {
-                  amount: formatMoneyText(locale, card.debt, card.currency, {
-                    tone: "plain",
-                  }),
-                }),
-              );
-            }
-            if (card.installmentsMonthly && card.installmentsMonthly > 0) {
-              metaParts.push(
-                t("installmentsInline", {
-                  amount: formatMoneyText(
-                    locale,
-                    card.installmentsMonthly,
-                    card.currency,
-                    { tone: "plain" },
-                  ),
-                }),
-              );
-            }
-            if (card.interestRate != null) {
-              metaParts.push(`${card.interestRate}%`);
-            }
+        <ul className="divide-y divide-border/60">
+          {sorted.map((card) => {
+            const lane = getCycleLane(card, windowDays);
+            const amount = getAmount(card);
+            const rate =
+              card.interestRate != null ? String(card.interestRate) : null;
+            const showRate = metric === "interest";
+            // No room on the track: the cutoff count moves next to the name.
+            const looseCutoff =
+              lane?.layout.cutoff === "bare" ? lane.cutoff : null;
+            const dueText =
+              card.debt > 0 && card.nextDueDate != null
+                ? `${t("payment")} ${formatDate(card.nextDueDate, locale, { day: "numeric", month: "long" })}`
+                : null;
+            const cutoffText =
+              card.nextCutoffDate != null
+                ? `${t("cutoff")} ${formatDate(card.nextCutoffDate, locale, { day: "numeric", month: "long" })}`
+                : null;
 
             return (
-              <Link
-                key={card.id}
-                href={`/accounts/${card.id}`}
-                className="flex flex-col gap-2 px-3.5 py-2.5 transition-colors hover:bg-accent/50"
-              >
-                {/* Row 1: card name + balance/APR on left · estimated min payment + est interest on right */}
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <AccountSwatch
-                      type="CREDIT_CARD"
-                      color={card.color}
-                      size="sm"
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-[13.5px] leading-snug font-semibold text-foreground">
+              <li key={card.id}>
+                <Link
+                  href={`/accounts/${card.id}`}
+                  className={cn(
+                    ROW_GRID,
+                    "items-center py-2 transition-colors hover:bg-accent/50 focus-visible:-outline-offset-2",
+                  )}
+                >
+                  <DateTile card={card} />
+
+                  <span className="flex min-w-0 flex-col gap-1.5">
+                    <span className="flex items-center gap-1.5 @md:gap-2">
+                      <AccountSwatch
+                        type="CREDIT_CARD"
+                        color={card.color}
+                        size="sm"
+                        className="@max-md:h-4 @max-md:w-[25px]"
+                      />
+                      <span
+                        title={card.name}
+                        className="min-w-0 truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] @md:text-[14px]"
+                      >
                         {card.name}
-                      </p>
-                      {metaParts.length > 0 && (
-                        <p className="num truncate text-[11px] leading-tight text-muted-foreground">
-                          {metaParts.join(" · ")}
-                        </p>
+                      </span>
+                      {(showRate || looseCutoff != null) && (
+                        <span className="num shrink-0 text-[11px] whitespace-nowrap text-muted-foreground @md:text-[12px]">
+                          {showRate &&
+                            (rate != null ? (
+                              <span title={t("aprInline", { rate })}>
+                                <span className="@md:hidden">{rate}%</span>
+                                <span className="hidden @md:inline">
+                                  {t("aprInline", { rate })}
+                                </span>
+                              </span>
+                            ) : (
+                              t("noApr")
+                            ))}
+                          {looseCutoff != null && (
+                            <span aria-hidden="true">
+                              {showRate && " · "}
+                              {`${t("cutoff")} `}
+                              {looseCutoff <= 0 ? t("today") : `${looseCutoff}d`}
+                            </span>
+                          )}
+                        </span>
                       )}
-                    </div>
-                  </div>
 
-                  <div className="shrink-0 text-right">
-                    {card.debt === 0 ? (
-                      <>
-                        <span className="num block text-[14px] leading-snug font-medium text-muted-foreground">
-                          {formatMoneyText(locale, 0, card.currency, {
-                            tone: "plain",
-                          })}
-                        </span>
-                        <span className="block text-[11px] leading-tight font-medium text-positive">
-                          {t("paidOff")}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        {card.minPaymentCovered ? (
-                          <span className="block text-[13px] leading-snug font-semibold text-positive">
-                            {t("minPaymentCovered")}
-                          </span>
-                        ) : (
-                          <span
-                            title={t("minPaymentTooltip")}
-                            className="num inline-flex items-baseline gap-1 text-[14px] leading-snug font-semibold text-foreground"
-                          >
-                            <span>
-                              ~
-                              {formatMoneyText(
-                                locale,
-                                card.estimatedMinPayment,
-                                card.currency,
-                                { tone: "plain" },
-                              )}
-                            </span>
-                            <span className="text-[10.5px] font-medium text-muted-foreground">
-                              {t("minPaymentLabel")}
-                            </span>
+                      {dueText && <span className="sr-only">{dueText}.</span>}
+                      {cutoffText && (
+                        <span className="sr-only">{cutoffText}.</span>
+                      )}
+
+                      <span
+                        title={amount.title}
+                        className="num ml-auto shrink-0 text-right text-[13px] leading-5 font-semibold @md:text-[15px]"
+                      >
+                        <span className="sr-only">{metricLabels[metric]} </span>
+                        {amount.value}
+                        {amount.detail && (
+                          <span className="block text-[11px] leading-none font-normal text-muted-foreground">
+                            {amount.detail}
                           </span>
                         )}
-                        {card.estimatedInterest != null ? (
-                          <span
-                            title={t("interestTooltip", {
-                              days: String(card.cycleDays),
-                            })}
-                            className="num block text-[11px] leading-tight font-medium text-amber-600 dark:text-amber-400"
-                          >
-                            {t("estInterestShort", {
-                              amount: formatMoneyText(
-                                locale,
-                                card.estimatedInterest,
-                                card.currency,
-                                { tone: "plain" },
-                              ),
-                            })}
-                          </span>
-                        ) : (
-                          <span className="block text-[11px] leading-tight text-muted-foreground/70">
-                            {t("noApr")}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {/* Row 2: thicker 8px timeline bar + vertical rounded pill notches + chronological legend */}
-                {hasDates ? (
-                  <div className="flex flex-col gap-1.5">
-                    <div
-                      aria-hidden="true"
-                      className="relative h-2 w-full rounded-full bg-muted/85"
-                    >
-                      {/* Subtle mid-cycle reference tick */}
-                      <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border/80" />
-
-                      {/* Soft gradient progress fill from today to soonest milestone */}
-                      {soonestPct > 0 && (
-                        <span
-                          className={cn(
-                            "absolute inset-y-0 left-0 rounded-full bg-gradient-to-r",
-                            progressFillColor,
-                          )}
-                          style={{ width: `${soonestPct}%` }}
-                        />
-                      )}
-
-                      {/* Subtle bridge between cutoff and payment when both are set */}
-                      {cutoffPct != null && duePct != null && (
-                        <span
-                          className="absolute inset-y-0 rounded-full bg-sky-500/18 dark:bg-sky-400/20"
-                          style={{
-                            left: `${Math.min(cutoffPct, duePct)}%`,
-                            width: `${Math.max(2, Math.abs(duePct - cutoffPct))}%`,
-                          }}
-                        />
-                      )}
-
-                      {/* Cutoff marker: slim vertical rounded pill (sky blue) */}
-                      {cutoffPct != null && (
-                        <span
-                          className="absolute top-1/2 h-3.5 w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-500 ring-2 ring-card dark:bg-sky-400"
-                          style={{ left: `${cutoffPct}%` }}
-                        />
-                      )}
-
-                      {/* Payment due marker: slim vertical rounded pill (primary / amber / red) */}
-                      {duePct != null && (
-                        <span
-                          className={cn(
-                            "absolute top-1/2 h-3.5 w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card",
-                            paymentBarColor,
-                          )}
-                          style={{ left: `${duePct}%` }}
-                        />
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px]">
-                      {events.map((ev) => {
-                        const isPayment = ev.kind === "payment";
-                        return (
-                          <span
-                            key={ev.kind}
-                            className={cn(
-                              "inline-flex items-center gap-1.5 text-muted-foreground",
-                              events.length === 1 && "ml-auto",
-                            )}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className={cn(
-                                "h-2.5 w-[3.5px] shrink-0 rounded-full",
-                                isPayment
-                                  ? paymentBarColor
-                                  : "bg-sky-500 dark:bg-sky-400",
-                              )}
-                            />
-                            <span>
-                              {isPayment ? t("payment") : t("cutoff")}
-                            </span>
-                            <span
-                              className={cn(
-                                "num font-medium",
-                                isPayment
-                                  ? paymentTextColor
-                                  : "text-sky-700 dark:text-sky-300",
-                              )}
-                            >
-                              {formatShortDate(ev.date, locale)}
-                            </span>
-                            <span className="num text-muted-foreground/80">
-                              · {shortCountdown(ev.days)}
-                            </span>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>{t("noDates")}</span>
-                    <span className="font-medium text-primary-text">
-                      {t("configure")}
+                      </span>
                     </span>
-                  </div>
-                )}
-              </Link>
+
+                    {lane ? (
+                      <CycleTrack
+                        lane={lane}
+                        color={card.color}
+                        windowDays={windowDays}
+                        cutoffTitle={cutoffText ?? undefined}
+                      />
+                    ) : (
+                      <span className="flex h-[18px] items-center justify-between gap-2 text-[12px] text-muted-foreground">
+                        <span className="truncate">{t("noDates")}</span>
+                        <span className="shrink-0 font-medium text-primary-text">
+                          {t("configure")}
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              </li>
             );
           })}
-        </div>
+        </ul>
+
+        {hasLanes && (
+          <div className={cn(ROW_GRID, "border-t border-border/60 py-2")}>
+            <div className="col-start-2">
+              <CycleScale windowDays={windowDays} />
+            </div>
+          </div>
+        )}
       </Card>
     </section>
   );
