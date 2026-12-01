@@ -8,5 +8,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Tests run via `bun test`, not `tsc` (same as apps/mobile).
+  "exclude": ["src/**/*.test.ts"]
 }
