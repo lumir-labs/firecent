@@ -1,11 +1,17 @@
 import http from "node:http";
 import https from "node:https";
+import { setTimeout as sleep } from "node:timers/promises";
 import "@app/env";
 
 const DEFAULT_INVOKE_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const DEFAULT_MODEL = "moonshotai/kimi-k3.1-pro";
 /** 10 minutes default per-request timeout (AI reasoning + large statements can take several minutes). */
 export const DEFAULT_AI_TIMEOUT_MS = 10 * 60 * 1000;
+/** Provider answers that mean "try again shortly" (rate limit / overload). */
+const RETRYABLE_STATUS = new Set([429, 502, 503, 529]);
+/** One entry per retry; a `Retry-After` header (in seconds) takes precedence. */
+const RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
+const MAX_RETRY_AFTER_MS = 30_000;
 
 export type AiContentPart =
   | { type: "text"; text: string }
@@ -259,7 +265,23 @@ export async function streamAiCompletion(opts: {
     }
   };
 
-  const res = await openWithRetry();
+  let res = await openWithRetry();
+
+  // Safe to resend: nothing has been streamed to the caller yet.
+  for (const fallbackDelayMs of RETRY_DELAYS_MS) {
+    if (!RETRYABLE_STATUS.has(res.statusCode ?? 0)) break;
+    const retryAfter = Number.parseInt(res.headers["retry-after"] ?? "", 10);
+    const delayMs =
+      retryAfter >= 0
+        ? Math.min(retryAfter * 1000, MAX_RETRY_AFTER_MS)
+        : fallbackDelayMs;
+    res.destroy();
+    await sleep(delayMs, undefined, { signal: combinedSignal }).catch((err) => {
+      // Keep the real reason (TimeoutError vs. user cancel) for the caller.
+      throw combinedSignal.reason ?? err;
+    });
+    res = await openWithRetry();
+  }
 
   const statusCode = res.statusCode ?? 0;
   if (statusCode < 200 || statusCode >= 300) {
