@@ -264,3 +264,65 @@ export function summarizeCardInstallments(
     revolvingDebt: round2(Math.max(0, debt - deferred)),
   };
 }
+
+/**
+ * Computes the minimum payment still due on the next due date.
+ *
+ * While a closed statement is waiting to be paid (the next due date falls
+ * before the next cutoff, or the card closes today), the minimum is based on
+ * what was owed at that cutoff and every payment made since then counts toward
+ * it — even if the card is charged again afterwards.
+ *
+ * Between a due date and the next cutoff there is no statement yet, so the
+ * result is an estimate from the current debt.
+ */
+export function computeCardMinimumPayment(input: {
+  /** Current card debt, major units. */
+  debt: number;
+  interestRate: number | null;
+  cycleDays: number;
+  installments: InstallmentCalcInput[];
+  /** Balance and payments around the latest cutoff, major units. */
+  statement: { owedAtCutoff: number; paidSinceCutoff: number } | null;
+  nextDueDate: string | null;
+  nextCutoffDate: string | null;
+  cutoffInDays: number | null;
+}): {
+  /** Minimum still due, after subtracting payments. */
+  minPayment: number;
+  /** Payments already counted toward this statement's minimum. */
+  paidTowardMin: number;
+  /** True when the closed statement needs no further minimum payment. */
+  covered: boolean;
+} {
+  const { nextDueDate, nextCutoffDate, cutoffInDays } = input;
+  const statementPending =
+    nextDueDate != null &&
+    nextCutoffDate != null &&
+    (cutoffInDays === 0 || nextDueDate <= nextCutoffDate);
+  const statement = statementPending ? input.statement : null;
+
+  const { revolvingDebt, monthlyTotal } = summarizeCardInstallments(
+    statement ? statement.owedAtCutoff : input.debt,
+    input.installments,
+  );
+  const interest =
+    input.interestRate != null && input.interestRate > 0
+      ? revolvingDebt * (input.interestRate / 100) * (input.cycleDays / 365)
+      : 0;
+
+  // Standard local minimum: revolving (1/60 + interest, min $15) + full monthly installment quotas
+  const revolvingMin =
+    revolvingDebt > 0
+      ? Math.min(revolvingDebt, Math.max(15, revolvingDebt / 60 + interest))
+      : 0;
+  const fullMin = revolvingMin + monthlyTotal;
+  const paid = statement?.paidSinceCutoff ?? 0;
+  const minPayment = Math.round(Math.max(0, fullMin - paid) * 100) / 100;
+
+  return {
+    minPayment,
+    paidTowardMin: paid,
+    covered: statement != null && minPayment === 0,
+  };
+}

@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import z from "zod";
 import { db } from "@app/db";
 import {
+  computeCardMinimumPayment,
   computeLastCycleDate,
   computeNextCycleDate,
   summarizeCardInstallments,
@@ -250,6 +251,7 @@ export const dashboardRouter = router({
             title: string;
             amount: number;
             minPayment: number;
+            minPaymentCovered: boolean;
             isCashPayment: boolean;
             currency: string;
             dueInDays: number;
@@ -267,6 +269,7 @@ export const dashboardRouter = router({
             cycleDays: number;
             estimatedInterest: number | null;
             estimatedMinPayment: number;
+            minPaymentCovered: boolean;
             installmentsMonthly: number;
             nextCutoffDate: string | null;
             cutoffInDays: number | null;
@@ -729,13 +732,21 @@ export const dashboardRouter = router({
             ? Math.round((revInterest + instSummary.monthlyInterest) * 100) / 100
             : null;
 
-          // Standard local minimum payment: revolving (1/60 + interest, min $15) + full monthly installment quotas
-          const revolvingMin =
-            revDebt > 0
-              ? Math.min(revDebt, Math.max(15, revDebt / 60 + revInterest))
-              : 0;
-          const estimatedMinPayment =
-            Math.round((revolvingMin + instSummary.monthlyTotal) * 100) / 100;
+          const minimum = computeCardMinimumPayment({
+            debt,
+            interestRate: card.interestRate,
+            cycleDays,
+            installments: installmentsByCard.get(card.id) ?? [],
+            statement: cutoffAgg
+              ? {
+                  owedAtCutoff: cutoffAgg.owedAtCutoffMinor / MINOR_UNIT,
+                  paidSinceCutoff: cutoffAgg.paidSinceCutoffMinor / MINOR_UNIT,
+                }
+              : null,
+            nextDueDate: due.nextDate,
+            nextCutoffDate: cutoff.nextDate,
+            cutoffInDays: cutoff.inDays,
+          });
 
           return {
             id: card.id,
@@ -749,7 +760,8 @@ export const dashboardRouter = router({
             interestRate: card.interestRate,
             cycleDays,
             estimatedInterest,
-            estimatedMinPayment,
+            estimatedMinPayment: minimum.minPayment,
+            minPaymentCovered: minimum.covered,
             installmentsMonthly: instSummary.monthlyTotal,
             nextCutoffDate: cutoff.nextDate,
             cutoffInDays: cutoff.inDays,
@@ -780,6 +792,7 @@ export const dashboardRouter = router({
           title: card.name,
           amount: card.cashPayment ?? card.debt,
           minPayment: card.estimatedMinPayment,
+          minPaymentCovered: card.minPaymentCovered,
           isCashPayment: card.cashPayment != null,
           currency: card.currency,
           dueInDays: card.dueInDays!,

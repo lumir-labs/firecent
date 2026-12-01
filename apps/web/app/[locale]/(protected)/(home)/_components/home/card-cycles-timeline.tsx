@@ -24,6 +24,7 @@ export type CardTimelineItem = {
   cycleDays: number;
   estimatedInterest: number | null;
   estimatedMinPayment: number;
+  minPaymentCovered: boolean;
   installmentsMonthly?: number;
   nextCutoffDate: string | null;
   cutoffInDays: number | null;
@@ -277,23 +278,29 @@ export function CardCyclesTimeline({
                       </>
                     ) : (
                       <>
-                        <span
-                          title={t("minPaymentTooltip")}
-                          className="num inline-flex items-baseline gap-1 text-[14px] leading-snug font-semibold text-foreground"
-                        >
-                          <span>
-                            ~
-                            {formatMoneyText(
-                              locale,
-                              card.estimatedMinPayment,
-                              card.currency,
-                              { tone: "plain" },
-                            )}
+                        {card.minPaymentCovered ? (
+                          <span className="block text-[13px] leading-snug font-semibold text-positive">
+                            {t("minPaymentCovered")}
                           </span>
-                          <span className="text-[10.5px] font-medium text-muted-foreground">
-                            {t("minPaymentLabel")}
+                        ) : (
+                          <span
+                            title={t("minPaymentTooltip")}
+                            className="num inline-flex items-baseline gap-1 text-[14px] leading-snug font-semibold text-foreground"
+                          >
+                            <span>
+                              ~
+                              {formatMoneyText(
+                                locale,
+                                card.estimatedMinPayment,
+                                card.currency,
+                                { tone: "plain" },
+                              )}
+                            </span>
+                            <span className="text-[10.5px] font-medium text-muted-foreground">
+                              {t("minPaymentLabel")}
+                            </span>
                           </span>
-                        </span>
+                        )}
                         {card.estimatedInterest != null ? (
                           <span
                             title={t("interestTooltip", {

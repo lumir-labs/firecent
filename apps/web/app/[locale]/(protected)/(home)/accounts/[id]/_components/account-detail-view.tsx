@@ -456,6 +456,43 @@ export function AccountDetailView({ accountId }: { accountId: number }) {
                     )
                   }
                 />
+                {acc.minimumPayment &&
+                  (acc.debt > 0 || acc.minimumPayment.minPayment > 0) && (
+                    <FieldRow
+                      label={t("detail.minPayment")}
+                      value={
+                        <span className="flex flex-col items-end">
+                          {acc.minimumPayment.covered ? (
+                            <span className="font-semibold text-positive">
+                              {t("detail.cashPaymentCovered")}
+                            </span>
+                          ) : (
+                            <span className="num font-semibold text-foreground">
+                              ~
+                              {formatMoneyText(
+                                locale,
+                                acc.minimumPayment.minPayment,
+                                acc.currency,
+                                { tone: "plain" },
+                              )}
+                            </span>
+                          )}
+                          {acc.minimumPayment.paidTowardMin > 0 && (
+                            <span className="num text-[11.5px] font-normal text-muted-foreground">
+                              {t("detail.minPaymentPaid", {
+                                amount: formatMoneyText(
+                                  locale,
+                                  acc.minimumPayment.paidTowardMin,
+                                  acc.currency,
+                                  { tone: "plain" },
+                                ),
+                              })}
+                            </span>
+                          )}
+                        </span>
+                      }
+                    />
+                  )}
                 <FieldRow
                   label={t("detail.cutoffDate")}
                   value={

@@ -238,8 +238,9 @@ export function HomeView({ userName }: { userName: string }) {
                       item.currency,
                       { tone: "plain" },
                     );
-                    const subtitle =
-                      item.minPayment > 0
+                    const subtitle = item.minPaymentCovered
+                      ? t("cardTimeline.minPaymentCovered")
+                      : item.minPayment > 0
                         ? t("upcomingMinOnly", { min: minText })
                         : t("cardPayment");
 

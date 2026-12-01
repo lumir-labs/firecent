@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import z from "zod";
 import { db } from "@app/db";
 import {
+  computeCardMinimumPayment,
   computeInstallmentRemaining,
   computeLastCycleDate,
   computeNextCycleDate,
@@ -467,6 +468,32 @@ export const accountsRouter = router({
             null,
           )
         : { nextDate: null, inDays: null };
+      const minimum = isCard
+        ? computeCardMinimumPayment({
+            debt,
+            interestRate: account.interestRate,
+            cycleDays:
+              account.paymentDayType === "EVERY_X_DAYS" &&
+              account.paymentEveryDays
+                ? account.paymentEveryDays
+                : account.cutoffDayType === "EVERY_X_DAYS" &&
+                    account.cutoffEveryDays
+                  ? account.cutoffEveryDays
+                  : 30,
+            installments,
+            statement:
+              statementBalance != null
+                ? {
+                    owedAtCutoff: statementBalance,
+                    paidSinceCutoff:
+                      (paymentsSinceCutoffAgg?._sum.amount ?? 0) / MINOR_UNIT,
+                  }
+                : null,
+            nextDueDate: due.nextDate,
+            nextCutoffDate: cutoff.nextDate,
+            cutoffInDays: cutoff.inDays,
+          })
+        : null;
 
       return {
         id: account.id,
@@ -500,6 +527,7 @@ export const accountsRouter = router({
         lastCutoffDate: toIsoDate(lastCutoff),
         statementBalance,
         cashPayment,
+        minimumPayment: minimum,
         nextDueDate: due.nextDate,
         dueInDays: due.inDays,
         nextCutoffDate: cutoff.nextDate,
