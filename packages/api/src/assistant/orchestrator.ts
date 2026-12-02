@@ -1477,6 +1477,24 @@ export async function runAssistantTurn(opts: {
             startedAt: toolStreamStartedAt || Date.now(),
           });
         },
+        onModelFallback: () => {
+          fullReasoning = "";
+          const fallbackLabel = es
+            ? `${AI_ASSISTANT_NAME} reintentando con modelo de respaldo`
+            : `${AI_ASSISTANT_NAME} switching to backup model`;
+          upsertStep({
+            id: thinkStepId,
+            kind: "thinking",
+            label: fallbackLabel,
+            status: "running",
+            startedAt: roundStart,
+          });
+          opts.emit({
+            type: "status",
+            phase: "fallback",
+            label: `${fallbackLabel}…`,
+          });
+        },
       },
     });
 
