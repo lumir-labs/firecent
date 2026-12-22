@@ -58,15 +58,21 @@ describe("Available balance", () => {
 });
 
 describe("Balance from the bank", () => {
-  test("goes down from the closing balance through every row", () => {
+  test("goes down from the closing balance through ticked and recorded rows", () => {
     const rows = [
-      { uid: "new", amountMinor: 35000, selected: true },
-      { uid: "dup", amountMinor: -790, selected: false },
-      { uid: "old", amountMinor: -24, selected: true },
+      { uid: "new", amountMinor: 35000, selected: true, isDuplicate: false },
+      { uid: "dup", amountMinor: -790, selected: false, isDuplicate: true },
+      { uid: "old", amountMinor: -24, selected: true, isDuplicate: false },
     ];
     assert.deepEqual(computeBankRunningBalances(rows, -37723), {
       byUid: { new: -37723, dup: -72723, old: -71933 },
       openingMinor: -71909,
+    });
+    // Unticking a new row moves everything below it.
+    rows[0].selected = false;
+    assert.deepEqual(computeBankRunningBalances(rows, -37723), {
+      byUid: { new: -37723, dup: -37723, old: -36933 },
+      openingMinor: -36909,
     });
     assert.deepEqual(computeBankRunningBalances([], -5), { byUid: {}, openingMinor: -5 });
   });

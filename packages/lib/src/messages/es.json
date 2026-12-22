@@ -1954,7 +1954,7 @@
       "fromHistory": "Por historial",
       "fromAi": "Sugerida por {aiName}",
       "fromBank": "Calcular desde el saldo del banco",
-      "fromBankOn": "Baja fila por fila desde el saldo del banco, con todo lo del estado.",
+      "fromBankOn": "Baja fila por fila desde el saldo del banco. Lo que desmarques no cuenta.",
       "fromBankOff": "Ahora: lo que hay en Firecent más lo seleccionado.",
       "bankBalanceLabel": "Saldo según el banco tras este movimiento",
       "openingBankRow": "Saldo inicial según el banco (antes de {date})",

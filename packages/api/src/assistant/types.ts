@@ -460,18 +460,20 @@ export type TokenUsageSummary = {
  */
 /**
  * Balance after each row as the bank sees it: starts at the closing balance and
- * walks down `rows` (newest first). Every statement row counts, ticked or not,
- * because for the bank they all happened; records only in Firecent do not.
+ * walks down `rows` (newest first). Same rule as the projected balance: a row
+ * counts when it is ticked, and when it is already in Firecent. Records that
+ * are only in Firecent do not count.
  */
 export function computeBankRunningBalances(
-  rows: Pick<ReconciledRow, "uid" | "amountMinor">[],
+  rows: Pick<ReconciledRow, "uid" | "amountMinor" | "selected" | "isDuplicate">[],
   closingBalanceMinor: number,
 ): { byUid: Record<string, number>; openingMinor: number } {
   const byUid: Record<string, number> = {};
   let balance = closingBalanceMinor;
   for (const row of rows) {
     byUid[row.uid] = balance;
-    balance -= row.amountMinor;
+    if (row.isDuplicate) balance -= row.amountMinor;
+    if (row.selected) balance -= row.amountMinor;
   }
   return { byUid, openingMinor: balance };
 }

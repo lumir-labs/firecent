@@ -1954,7 +1954,7 @@
       "fromHistory": "From history",
       "fromAi": "Suggested by {aiName}",
       "fromBank": "Count down from the bank balance",
-      "fromBankOn": "Goes down row by row from the bank balance, using the whole statement.",
+      "fromBankOn": "Goes down row by row from the bank balance. Rows you untick do not count.",
       "fromBankOff": "Now: what is in Firecent plus what is selected.",
       "bankBalanceLabel": "Bank balance after this transaction",
       "openingBankRow": "Opening balance per the bank (before {date})",
