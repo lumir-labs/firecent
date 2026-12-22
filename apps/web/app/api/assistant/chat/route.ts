@@ -1,5 +1,6 @@
 import z from "zod";
 import {
+  AssistantRequestError,
   countActiveRunsForUser,
   startDetachedAssistantTurn,
   subscribeToRun,
@@ -17,6 +18,11 @@ const chatRequestSchema = z.object({
   message: z.string().max(12_000).default(""),
   attachments: z.array(preparedAttachmentSchema).max(4).optional(),
   locale: z.enum(["es", "en"]).default("es"),
+  model: z.string().max(120).nullish(),
+  mode: z.enum(["ask", "search", "record", "import"]).default("ask"),
+  timeZone: z.string().max(64).nullish(),
+  /** Answer the last message of the thread again. */
+  retry: z.boolean().default(false),
 });
 
 export async function POST(req: Request) {
@@ -56,8 +62,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const { threadId, message, attachments, locale } = parsed.data;
-  if (!message.trim() && (!attachments || attachments.length === 0)) {
+  const { threadId, message, attachments, locale, retry } = parsed.data;
+  if (retry && !threadId) {
+    return Response.json({ error: "Missing threadId" }, { status: 400 });
+  }
+  if (!retry && !message.trim() && (!attachments || attachments.length === 0)) {
     return Response.json(
       { error: "Message or attachment required" },
       { status: 400 },
@@ -83,14 +92,27 @@ export async function POST(req: Request) {
   }
 
   // Starts the run DETACHED on the server: closing the phone/tab will NOT kill it!
-  const started = await startDetachedAssistantTurn({
-    orgId,
-    userId: session.user.id,
-    threadId: threadId ?? null,
-    message,
-    attachments: attachments ?? [],
-    locale,
-  });
+  let started: Awaited<ReturnType<typeof startDetachedAssistantTurn>>;
+  try {
+    started = await startDetachedAssistantTurn({
+      orgId,
+      userId: session.user.id,
+      threadId: threadId ?? null,
+      message,
+      attachments: attachments ?? [],
+      locale,
+      caller: { orgId, session },
+      model: parsed.data.model,
+      mode: parsed.data.mode,
+      timeZone: parsed.data.timeZone,
+      retry,
+    });
+  } catch (err) {
+    if (err instanceof AssistantRequestError) {
+      return Response.json({ error: err.message }, { status: 409 });
+    }
+    throw err;
+  }
 
   const encoder = new TextEncoder();
 

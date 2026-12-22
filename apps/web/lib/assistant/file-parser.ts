@@ -69,7 +69,13 @@ async function parseSpreadsheetOrCsv(
 ): Promise<PreparedAttachment> {
   const XLSX = await import("xlsx");
   const buf = await readFileAsArrayBuffer(file);
-  const workbook = XLSX.read(buf, { type: "array", cellDates: true });
+  // `raw` keeps CSV cells as the bank wrote them. Otherwise SheetJS turns dates
+  // into UTC and prints them in local time: one day early in the Americas.
+  const workbook = XLSX.read(buf, {
+    type: "array",
+    cellDates: true,
+    raw: kind === "csv",
+  });
 
   const sheetBlocks: string[] = [];
   let totalRows = 0;

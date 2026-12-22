@@ -87,6 +87,22 @@ export type AiStreamCallbacks = {
   }) => void;
 };
 
+/** A model that sent nothing within `firstChunkTimeoutMs`. */
+class AiSilentModelError extends Error {
+  constructor(model: string, ms: number) {
+    super(`${model} sent nothing in ${ms} ms`);
+    this.name = "AiSilentModelError";
+  }
+}
+
+/** Reasoning models sometimes leak `<think>` blocks into `content`. */
+export function stripThinking(text: string): string {
+  return text
+    .replace(/<think>[\s\S]*?<\/think>\s*/gi, "")
+    .replace(/<think>[\s\S]*$/i, "")
+    .replace(/<(?:t(?:h(?:i(?:n(?:k)?)?)?)?)?$/i, "");
+}
+
 function getAiConfig() {
   const apiKey = process.env.NVIDIA_API_KEY?.trim();
   if (!apiKey) {
@@ -132,10 +148,19 @@ function buildModelRequestBody(
     temperature?: number;
   },
 ): Record<string, unknown> {
-  const isMiniMax = model.toLowerCase().includes("minimax");
+  const name = model.toLowerCase();
+  const isMiniMax = name.includes("minimax");
+  const isKimi = name.includes("kimi");
   const body: Record<string, unknown> = {
     model,
-    messages: opts.messages,
+    // Only Kimi takes back its own reasoning; other models may reject the field.
+    messages: isKimi
+      ? opts.messages
+      : opts.messages.map((m) => {
+          if (m.role !== "assistant") return m;
+          const { reasoning_content: _reasoning, ...rest } = m;
+          return { ...rest, content: rest.content ?? "" };
+        }),
     max_tokens: opts.maxTokens ?? 16384,
     stream: true,
     stream_options: { include_usage: true },
@@ -145,6 +170,13 @@ function buildModelRequestBody(
     body.temperature = opts.temperature ?? 1;
     body.top_p = 0.95;
     body.seed = 0;
+  } else if (name.includes("nemotron")) {
+    // Hidden reasoning adds 30-50 s per step and nobody sees it.
+    body.chat_template_kwargs = { enable_thinking: false };
+    body.temperature = opts.temperature ?? 0.3;
+    body.top_p = 0.95;
+  } else if (!isKimi) {
+    body.temperature = opts.temperature ?? 0.3;
   } else {
     body.reasoning_effort = opts.reasoningEffort ?? "low";
     if (opts.temperature !== undefined) {
@@ -291,6 +323,16 @@ export async function streamAiCompletion(opts: {
   timeoutMs?: number;
   model?: string;
   fallbackModel?: string | null;
+  /**
+   * Ordered chain. Replaces `model`/`fallbackModel`: each model gets one try,
+   * and any failure except a bad key moves on to the next, even after partial
+   * output (the caller discards it in `onModelFallback`).
+   */
+  models?: string[];
+  /** Chain mode: a model silent for this long is skipped. */
+  firstChunkTimeoutMs?: number;
+  /** Chain mode: longest a single model may take. */
+  attemptTimeoutMs?: number;
   signal?: AbortSignal;
   callbacks?: AiStreamCallbacks;
 }): Promise<AiCompletionResult> {
@@ -311,12 +353,23 @@ export async function streamAiCompletion(opts: {
     targetModel: string,
     attemptTimeoutMs: number,
     callbacks?: AiStreamCallbacks,
+    chain?: { firstChunkMs: number },
   ): Promise<AiCompletionResult> => {
     const attemptTimeoutSignal = AbortSignal.timeout(attemptTimeoutMs);
+    const silence = new AbortController();
+    const silenceTimer = chain
+      ? setTimeout(
+          () =>
+            silence.abort(new AiSilentModelError(targetModel, chain.firstChunkMs)),
+          chain.firstChunkMs,
+        )
+      : undefined;
     const combinedSignal = AbortSignal.any([
       callerAndTotalSignal,
       attemptTimeoutSignal,
+      silence.signal,
     ]);
+    try {
     const body = buildModelRequestBody(targetModel, opts);
 
     const openWithRetry = async () => {
@@ -351,8 +404,9 @@ export async function streamAiCompletion(opts: {
 
     let res = await openWithRetry();
 
-    // Safe to resend: nothing has been streamed to the caller yet.
-    for (const fallbackDelayMs of RETRY_DELAYS_MS) {
+    // Safe to resend: nothing has been streamed to the caller yet. In chain
+    // mode the next model is a better use of the wait.
+    for (const fallbackDelayMs of chain ? [] : RETRY_DELAYS_MS) {
       if (!RETRYABLE_STATUS.has(res.statusCode ?? 0)) break;
       const retryAfter = Number.parseInt(res.headers["retry-after"] ?? "", 10);
       const delayMs =
@@ -385,6 +439,7 @@ export async function streamAiCompletion(opts: {
 
     let buffer = "";
     let content = "";
+    let visibleLength = 0;
     let reasoningContent = "";
     let finishReason: string | null = null;
 
@@ -472,7 +527,11 @@ export async function streamAiCompletion(opts: {
 
       if (delta.content) {
         content += delta.content;
-        callbacks?.onTextDelta?.(delta.content);
+        const visible = stripThinking(content);
+        if (visible.length > visibleLength) {
+          callbacks?.onTextDelta?.(visible.slice(visibleLength));
+          visibleLength = visible.length;
+        }
       }
 
       if (delta.tool_calls && delta.tool_calls.length > 0) {
@@ -535,6 +594,7 @@ export async function streamAiCompletion(opts: {
 
     try {
       for await (const rawChunk of res) {
+        clearTimeout(silenceTimer);
         const value =
           typeof rawChunk === "string"
             ? Buffer.from(rawChunk, "utf8")
@@ -567,15 +627,80 @@ export async function streamAiCompletion(opts: {
         },
       }));
 
+    if (chain && toolCalls.length === 0 && !stripThinking(content).trim()) {
+      throw new Error(`${targetModel} returned an empty answer`);
+    }
+
     return {
-      content,
+      content: stripThinking(content),
       reasoningContent: reasoningContent || null,
       toolCalls,
       finishReason,
       usage,
       modelUsed: targetModel,
     };
+    } finally {
+      clearTimeout(silenceTimer);
+    }
   };
+
+  if (opts.models && opts.models.length > 0) {
+    const chain = {
+      firstChunkMs:
+        opts.firstChunkTimeoutMs ??
+        (Number(process.env.AI_FIRST_TOKEN_TIMEOUT_MS) || 20_000),
+    };
+    let lastError: unknown;
+    const attempts = [...opts.models];
+    let repeated = false;
+    for (let i = 0; i < attempts.length; i++) {
+      const model = attempts[i]!;
+      try {
+        return await runSingleModel(
+          model,
+          opts.attemptTimeoutMs ?? 120_000,
+          opts.callbacks,
+          chain,
+        );
+      } catch (err) {
+        if (callerAndTotalSignal.aborted) throw err;
+        lastError = err;
+        const reason = err instanceof Error ? err.message : String(err);
+        console.warn(`[assistant] model ${model} failed: ${reason.slice(0, 300)}`);
+        // 401/403 mean a bad key: every model would fail the same way.
+        if (
+          err instanceof AiApiHttpError &&
+          (err.statusCode === 401 || err.statusCode === 403)
+        ) {
+          throw err;
+        }
+        // The provider is briefly down (429/5xx) for the whole chain: one more
+        // round after a short pause.
+        const transient =
+          err instanceof AiApiHttpError &&
+          (err.statusCode === 429 || err.statusCode >= 500);
+        if (i === attempts.length - 1 && transient && !repeated) {
+          repeated = true;
+          attempts.push(...opts.models);
+          await new Promise((resolve) => setTimeout(resolve, 2_500));
+          callerAndTotalSignal.throwIfAborted();
+        }
+        const next = attempts[i + 1];
+        if (next) {
+          opts.callbacks?.onModelFallback?.({
+            fromModel: model,
+            toModel: next,
+            reason:
+              err instanceof AiSilentModelError ||
+              (err instanceof Error && err.name === "TimeoutError")
+                ? "timeout"
+                : "error",
+          });
+        }
+      }
+    }
+    throw lastError;
+  }
 
   let emittedOutput = false;
   const originalCallbacks = opts.callbacks;

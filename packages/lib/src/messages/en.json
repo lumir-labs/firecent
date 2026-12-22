@@ -717,26 +717,26 @@
       "hint": "You can change the name at any time.",
       "submit": "Create my Space",
       "submitting": "Creating your Space...",
-        "inputLabel": "Your Space name",
-        "suggestionsLabel": "Suggested names",
-        "suggestions": {
-          "group": [
-            "Family",
-            "Home",
-            "Friends",
-            "Trip"
-          ],
-          "personal": [
-            "My finances",
-            "Personal",
-            "Savings"
-          ],
-          "business": [
-            "My business",
-            "Team",
-            "Office"
-          ]
-        }
+      "inputLabel": "Your Space name",
+      "suggestionsLabel": "Suggested names",
+      "suggestions": {
+        "group": [
+          "Family",
+          "Home",
+          "Friends",
+          "Trip"
+        ],
+        "personal": [
+          "My finances",
+          "Personal",
+          "Savings"
+        ],
+        "business": [
+          "My business",
+          "Team",
+          "Office"
+        ]
+      }
     },
     "success": {
       "title": "All set!",
@@ -1666,6 +1666,24 @@
     }
   },
   "Recurring": {
+    "backToManualToast": "Resumed as Manual: there are past dates to review",
+    "autoNeedsFutureStart": "Auto needs a start date of today or later.",
+    "autoNeedsUpToDate": "Confirm or skip what is due before turning on Auto.",
+    "historyTitle": "History",
+    "historyEmpty": "Nothing recorded yet.",
+    "historyTotal": "Recorded: {count} · Total {total}",
+    "historySkipped": "Skipped",
+    "historyDeleted": "Transaction deleted",
+    "errorToast": "Couldn't save. Try again.",
+    "deleteConfirm": "Tap again to delete",
+    "recordAmount": "Record {amount}",
+    "estimateHint": "Estimated {amount}. Enter the real amount.",
+    "amountHint": "Change the amount if it was different.",
+    "date": "Date",
+    "receivedIn": "Received in",
+    "paidFrom": "Paid from",
+    "overdueDays": "{days}d overdue",
+    "confirmTitle": "Confirm {name}",
     "title": "Recurring",
     "addRecurring": "Add recurring",
     "retry": "Try again",
@@ -1674,6 +1692,7 @@
     "heroLabel": "Recurring payments",
     "heroSub": "a month across {count} payments",
     "tabs": {
+      "history": "History",
       "upcoming": "Upcoming",
       "all": "All"
     },
@@ -1693,8 +1712,8 @@
     "delete": "Delete",
     "howAdded": "How it gets added",
     "autoNeedsFixed": "Auto needs a fixed amount.",
-    "autoHint": "Firecent adds it on the day with this amount.",
-    "manualHint": "Firecent asks you on the day. You confirm or change the amount.",
+    "autoHint": "Firecent records it on the day, with this amount and account.",
+    "manualHint": "On the day you confirm the amount, account and date.",
     "nextDate": "next {date}",
     "account": "Account",
     "category": "Category",
@@ -1800,58 +1819,34 @@
     }
   },
   "Assistant": {
-    "title": "{aiName}",
-    "subtitle": "Reads your accounts and statements · Never saves without your approval",
     "newChat": "New chat",
-    "history": "Past chats",
     "conversations": "Conversations",
-    "noThreadsYet": "No conversations yet. Upload a bank statement or ask a question.",
-    "messagesCount": "{count} messages",
-    "pendingTag": "Pending",
-    "runningTag": "Running…",
+    "noThreadsYet": "Your conversations will show up here.",
+    "pendingTag": "To review",
+    "runningTag": "Working…",
     "deleteThread": "Delete chat",
     "threadDeleted": "Conversation deleted",
-    "welcomeTitle": "Hi, I'm {aiName}. Import statements or ask anything",
-    "welcomeSubtitle": "PDF, Excel, CSV, or screenshot · Exact balance & cross-account transfer reconciliation",
-    "uploadCtaTitle": "Drop or upload a bank statement",
-    "uploadCtaBody": "I detect the account, match existing payees & categories, verify the closing balance, and link transfers across sessions.",
-    "dropOverlayTitle": "Drop your statement here",
+    "dropOverlayTitle": "Drop your files here",
     "dropOverlaySubtitle": "Supports PDF, Excel (.xlsx/.xls), CSV, and images",
-    "unmatchedCardTitle": "Unmatched transfers",
-    "unmatchedCardBody": "Stay open and auto-match when you upload the counterpart statement (±5 days).",
-    "unmatchedMobileBanner": "{count} transfers waiting for a counterpart",
-    "see": "View",
-    "tryAsking": "Try asking",
     "prompts": {
-      "monthOverview": "How am I doing this month on income and spending?",
-      "unmatchedTransfers": "Which transfers are still waiting for a counterpart?",
-      "topSpending": "Which categories did I spend the most on this month?"
+      "unmatchedTransfers": "Which transfers are still waiting for a counterpart?"
     },
     "privateChatNote": "Only you can see this chat",
-    "readOnlyBadge": "Read-only unless you approve",
-    "composerPlaceholder": "Ask {aiName} or attach a bank statement…",
+    "composerPlaceholder": "Message {aiName}",
     "attachFile": "Attach file",
     "removeAttachment": "Remove attachment",
     "parsingFile": "Processing file…",
     "fileParseError": "Could not read file.",
-    "defaultAnalyzePrompt": "Analyze this statement and prepare the transactions.",
     "send": "Send",
     "stop": "Stop",
     "sendError": "Could not complete response. Please try again.",
-    "disclaimer": "Nothing is saved to your database until you approve the batch in review.",
     "pdfPasswordNeeded": "{name} is password-protected",
     "pdfWrongPassword": "Incorrect password for {name}",
     "pdfPasswordPlaceholder": "PDF password",
     "unlock": "Unlock",
-    "attBadgePdfText": "{pages} pgs · text",
-    "attBadgePdfScan": "{pages} pgs · vision",
-    "attBadgeRows": "{rows} rows",
-    "status": {
-      "readingStatement": "Reading statement…",
-      "thinking": "Checking your Space…"
-    },
     "trace": {
-      "completedSummary": "{count} steps · {duration}"
+      "thinking": "Thinking…",
+      "thoughtFor": "Thought for {duration}"
     },
     "blocks": {
       "accountPickerEyebrow": "Confirm account",
@@ -1956,7 +1951,96 @@
       "importing": "Importing…",
       "appliedToast": "Imported {count} transactions in batch",
       "applyError": "Failed to import batch"
-    }
+    },
+    "tagline": "{aiName} reads your accounts, finds transactions and records them for you.",
+    "greeting": "What are we checking, {name}?",
+    "greetingNoName": "What are we checking today?",
+    "modes": {
+      "label": "What you want to do",
+      "ask": "Ask",
+      "search": "Search",
+      "record": "Record",
+      "import": "Import"
+    },
+    "placeholders": {
+      "ask": "Ask about your money",
+      "search": "An amount, a merchant, a note…",
+      "record": "E.g. 12.50 on coffee with the card",
+      "import": "Attach a statement"
+    },
+    "starters": {
+      "ask1": "How am I doing this month?",
+      "ask2": "Where did I spend the most this month?",
+      "ask3": "What payments are coming up?",
+      "search1": "Find an expense of 25",
+      "search2": "My latest expenses",
+      "search3": "Income this month",
+      "record1": "I spent 5 on coffee",
+      "record2": "I paid 30 for gas yesterday",
+      "record3": "I got a 100 deposit"
+    },
+    "importHint": "PDF, Excel, CSV or photo. I check duplicates and the closing balance, and nothing is imported until you approve it.",
+    "unmatchedTitle": "{count, plural, one {# unmatched transfer} other {# unmatched transfers}}",
+    "unmatchedBody": "They pair up on their own when you import the other account's statement.",
+    "deleteThreadNamed": "Delete {title}",
+    "deleteTitle": "Delete this conversation?",
+    "deleteBody": "Transactions you saved from here stay in your accounts.",
+    "deleteConfirm": "Delete",
+    "deleteCancel": "Cancel",
+    "backToChats": "Back to your chats",
+    "notFoundTitle": "We couldn't find this conversation",
+    "notFoundBody": "You may have deleted it.",
+    "stopped": "You stopped the answer.",
+    "noAnswer": "This message didn't get a complete answer.",
+    "retry": "Retry",
+    "attachPhoto": "Photo or screenshot",
+    "attachStatement": "PDF, Excel or CSV",
+    "dictation": {
+      "start": "Dictate",
+      "stop": "Finish dictation",
+      "listening": "Listening…",
+      "blocked": "Allow the microphone in your browser to dictate.",
+      "failed": "Dictation didn't work. Please try again."
+    },
+    "models": {
+      "choose": "Choose model",
+      "autoHint": "Uses the best one and switches if it doesn't answer",
+      "preferLabel": "Prefer one (the rest stay as backup)",
+      "vision": "sees images",
+      "hints": {
+        "balanced": "Balanced",
+        "fastest": "The fastest",
+        "reasoning": "Reasons more, takes longer",
+        "experimental": "Experimental, may not answer"
+      }
+    },
+    "widgets": {
+      "count": "{count, plural, one {# transaction} other {# transactions}}",
+      "spent": "Spent",
+      "received": "Received",
+      "near": "Close amounts",
+      "noExact": "None with that exact amount.",
+      "uncategorized": "Uncategorized",
+      "showMore": "Show {count} more",
+      "showLess": "Show less",
+      "viewAll": "See all {count} in Transactions",
+      "created": "Transaction saved",
+      "updated": "Transaction corrected",
+      "undone": "Transaction deleted",
+      "undo": "Undo",
+      "restore": "Restore",
+      "review": "Review",
+      "duplicate": "There was already one like it that day.",
+      "viewOther": "See the other",
+      "actionFailed": "That didn't work. Please try again.",
+      "income": "Income",
+      "expenses": "Expenses",
+      "net": "Net",
+      "topCategories": "Where it went",
+      "viewMonth": "See this month's transactions",
+      "openSection": "Open section"
+    },
+    "noAnswerFile": "This message didn't get a complete answer. Attach the file again to retry."
   },
   "Notifications": {
     "title": "Notifications",

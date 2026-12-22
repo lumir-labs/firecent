@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>firecent · Ciclo de tarjetas · Propuesta A · Agenda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens: mismos valores que packages/lib/src/tokens/tokens.css */
+:root{
+  --background:#f4f6fa; --foreground:#0b1220; --card:#ffffff; --muted:#eef1f6; --muted-foreground:#566275;
+  --accent:#f1f4f9; --border:#e2e8f0; --line:#b6c0cf; --destructive:#dc2626; --destructive-soft:#fdecec;
+  --positive:#047857; --warning:#b45309; --warning-soft:#fdf1e0; --primary-text:#5046e0; --ring:#7c5cff; --seg-on:#ffffff;
+  --font:Inter,ui-sans-serif,system-ui,sans-serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --background:#0b1220; --foreground:#f4f6fa; --card:#11192a; --muted:#17202f; --muted-foreground:#94a3b8;
+  --accent:#182236; --border:#1e293b; --line:#475569; --destructive:#f87171; --destructive-soft:#3a1a22;
+  --positive:#34d399; --warning:#fbbf24; --warning-soft:#33270f; --primary-text:#a99bff; --ring:#a78bfa; --seg-on:#2a3750;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--background);color:var(--foreground);font:400 15px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,p,dl,dd,ul,figure{margin:0;padding:0}
+ul{list-style:none}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Marco de la propuesta (no es parte del componente) */
+.page{max-width:1056px;margin:0 auto;padding:40px 16px 72px;display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px}
+.page-head>div:first-child{min-width:0;max-width:60ch;display:grid;gap:6px}
+.page-head h1{font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.page-head p{color:var(--muted-foreground)}
+.demo{display:flex;flex-wrap:wrap;gap:8px}
+.demo button{min-height:36px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--card);font-size:13px;font-weight:500}
+.demo button:hover{background:var(--accent)}
+.stage{display:flex;flex-wrap:wrap;gap:32px 40px;align-items:flex-start}
+.stage figure{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.stage figcaption{font-size:12px;color:var(--muted-foreground)}
+.f-web{width:592px;max-width:100%}
+.f-mob{width:360px;max-width:100%}
+@media (max-width:700px){.f-mob{display:none!important}}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px 40px;padding-top:28px;border-top:1px solid var(--border)}
+.notes h2{font-size:14px;font-weight:600;margin-bottom:4px}
+.notes p{font-size:14px;color:var(--muted-foreground);max-width:60ch}
+
+/* Piezas que ya existen en la app: SectionHeader, Card plain, AccountSwatch */
+.sec{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.sec-h h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.sec-h a{display:inline-flex;align-items:center;gap:2px;font-size:14px;font-weight:500;color:var(--primary-text)}
+.sec-h a:hover{text-decoration:underline;text-underline-offset:3px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;min-width:0}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sw{position:relative;display:inline-flex;flex:none;flex-direction:column;justify-content:space-between;width:30px;height:19px;padding:3px 4px;border:1px solid;border-radius:4px;overflow:hidden}
+.sw i{display:block;width:6px;height:4px;border-radius:1.5px;background:currentColor;opacity:.42}
+.sw b{align-self:flex-end;width:7px;height:4px;border-radius:4px;background:currentColor;opacity:.5}
+.sw.md{width:44px;height:28px;padding:4px 5px;border-radius:6px}
+.sw.md i{width:8px;height:6px}
+.sw.md b{width:11px;height:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Propuesta A: agenda. Una línea por tarjeta, ordenada por vencimiento; el detalle se abre de una en una. */
+.lead{padding:20px 20px 18px;display:grid;gap:2px}
+.lead .k,.lead .s{font-size:13px;color:var(--muted-foreground)}
+.lead .v{font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.025em}
+.grp{border-top:1px solid var(--border)}
+.grp ul{padding-bottom:6px}
+.grp-h{display:flex;justify-content:space-between;gap:12px;padding:14px 50px 4px 20px;font-size:12px;font-weight:500;color:var(--muted-foreground)}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto 16px;align-items:center;gap:14px;width:100%;min-height:60px;padding:9px 20px}
+.row:hover{background:var(--accent)}
+.row:focus-visible{outline-offset:-3px;border-radius:10px}
+.row .n{display:block;font-size:15px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
+.row .w{display:block;margin-top:1px;font-size:13px;line-height:1.35;color:var(--muted-foreground)}
+.row .w .urgent{color:var(--destructive);font-weight:600}
+.row .w .soon{color:var(--warning);font-weight:600}
+.row .amt{font-size:15px;font-weight:600;text-align:right}
+.row .ok{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;color:var(--positive)}
+.row>.ic{color:var(--muted-foreground);transition:transform .18s ease}
+.row[aria-expanded="true"]>.ic{transform:rotate(90deg)}
+.more{display:grid;gap:14px;padding:4px 20px 16px 78px}
+.more dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:12px 16px}
+.more dt{font-size:12px;color:var(--muted-foreground)}
+.more dd{font-size:14px;font-weight:500}
+.more a{justify-self:start;font-size:13px;font-weight:500;color:var(--primary-text)}
+.more a:hover{text-decoration:underline;text-underline-offset:3px}
+.foot{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:14px 20px;border-top:1px solid var(--border);font-size:13px;color:var(--muted-foreground)}
+.foot b{font-weight:600;color:var(--foreground)}
+@container (max-width:460px){
+  .lead{padding:18px 16px 16px}
+  .row{grid-template-columns:30px minmax(0,1fr) auto 16px;gap:10px;padding:9px 16px}
+  .row .sw{width:30px;height:19px;padding:3px 4px;border-radius:4px}
+  .row .sw i{width:6px;height:4px}
+  .row .sw b{width:7px;height:4px}
+  .grp-h{padding-left:16px;padding-right:42px}
+  .foot{padding-left:16px;padding-right:16px}
+  .more{padding:4px 16px 16px 56px}
+  .more dl{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<main class="page">
+<header class="page-head">
+  <div><h1>Propuesta A: agenda</h1><p>Qué tarjeta vence primero y cuánto tienes que pagar. Lo demás se abre al tocar.</p></div>
+  <div class="demo"><button id="demo-data" type="button">Probar casos límite</button><button id="demo-theme" type="button">Ver en oscuro</button></div>
+</header>
+<div class="stage">
+  <figure class="f-web"><figcaption>Columna del inicio en web</figcaption><section class="sec" id="web"></section></figure>
+  <figure class="f-mob"><figcaption>Móvil</figcaption><section class="sec" id="mob"></section></figure>
+</div>
+<section class="notes">
+  <div><h2>Primero, lo que vence</h2><p>El encabezado suma los mínimos de los próximos 7 días. Las tarjetas van por fecha de pago, así que UNO pasa al final porque vence el 26.</p></div>
+  <div><h2>El detalle se abre al tocar</h2><p>Contado, corte, tasa e interés aparecen al abrir una tarjeta. Solo hay una abierta a la vez. Si el corte es hoy o mañana, también se ve en la fila.</p></div>
+  <div><h2>El color indica estado</h2><p>Rojo si faltan 3 días o menos, ámbar si faltan entre 4 y 7, y verde si el mínimo está cubierto o no hay saldo. El interés deja de ir en naranja.</p></div>
+</section>
+</main>
+<script>
+/* Datos. "real" son las cifras de la captura; "edge" son ejemplos inventados. */
+const TODAY = Date.UTC(2026, 11, 1);
+const solid = (top, mid, low) => ({ bg: `linear-gradient(135deg,${top},${mid} 50%,${low})`, ink: "#fff", edge: "rgba(255,255,255,.18)", accent: mid });
+const F = {
+  blue: solid("#1f5db8", "#0148af", "#01347e"),
+  red: solid("#ef4050", "#e8192c", "#a71220"),
+  green: solid("#63a957", "#4c9a3f", "#376f2d"),
+  navy: solid("#24348f", "#0a1a7a", "#071358"),
+  slate: solid("#4c596c", "#334155", "#252f3d"),
+  violet: solid("#8f58ef", "#7c3aed", "#592aab"),
+  gold: { bg: "linear-gradient(135deg,#b8861b,#ebd282 42%,#d4a63a 70%,#996c14)", ink: "#261903", edge: "rgba(255,245,204,.55)", accent: "#c9982e" },
+};
+const DATA = {
+  real: [
+    { name: "UNO Cuscatlan", f: F.blue, debt: 346.54, cash: 346.54, apr: 50, min: 20.02, int: 14.24, cut: 0, due: 25 },
+    { name: "FarmaValue Davivienda", f: F.red, debt: 2048.01, cash: 2048.01, apr: 47, min: 66.01, int: 83.2, cut: 7, due: 2 },
+    { name: "Selectos Agrícola", f: F.green, debt: 506.33, cash: 506.33, apr: 39.9, min: 25.04, int: 16.6, cut: 8, due: 3 },
+    { name: "Gold Agrícola", f: F.gold, debt: 1898.65, cash: 1898.65, apr: 27.9, min: 0, covered: true, int: 44.46, cut: 20, due: 16 },
+    { name: "Credisiman", f: F.navy, debt: 683.74, cash: 683.74, apr: 45, min: 17.97, int: 27.72, cut: 23, due: 20 },
+  ],
+  edge: [
+    { name: "Signature Platinum Cashback Internacional", f: F.slate, debt: 1650, cash: 1240, apr: 52, min: 62.1, int: 54.1, inst: 85, cut: 14, due: 0 },
+    { name: "Sin tasa configurada", f: F.violet, debt: 410, cash: null, apr: null, min: 15, int: null, cut: 9, due: 4 },
+    { name: "Vence el mismo día", f: F.green, debt: 300, cash: 120.5, apr: 36, min: 14, int: 8.88, cut: 9, due: 4 },
+    { name: "Sin saldo", f: F.gold, debt: 0, cash: 0, apr: 27.9, min: 0, int: 0, cut: 18, due: 8 },
+    { name: "Sin fechas", f: F.red, debt: 220, cash: null, apr: 60, min: 12.4, int: 10.85, cut: null, due: null },
+  ],
+};
+
+/* Formato */
+const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const approx = n => (n > 0 ? "~" : "") + money(n);
+const at = d => new Date(TODAY + d * 864e5);
+const fmt = (d, o) => new Intl.DateTimeFormat("es", { timeZone: "UTC", ...o }).format(at(d)).replace(/\./g, "");
+const shortDate = d => fmt(d, { day: "numeric", month: "short" });
+const sum = (list, get) => list.reduce((t, c) => t + get(c), 0);
+const byDue = (a, b) => (a.due ?? 999) - (b.due ?? 999);
+const pending = c => c.debt > 0 && !c.covered;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/* Umbrales actuales: hasta 3 días es urgente, hasta 7 es pronto. Un mínimo cubierto no alerta. */
+const tone = c => (!pending(c) || c.due == null ? "" : c.due <= 3 ? "urgent" : c.due <= 7 ? "soon" : "");
+const swatch = (c, cls = "") =>
+  `<span class="sw ${cls}" aria-hidden="true" style="background:${c.f.bg};border-color:${c.f.edge};color:${c.f.ink}"><i></i><b></b></span>`;
+const chevron = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
+const sectionHeader = `<div class="sec-h"><h3>Ciclo de tarjetas</h3><a href="#cuentas">Ver cuentas ${chevron}</a></div>`;
+
+/* Controles de la demo */
+let dataset = "real";
+const root = document.documentElement;
+root.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+function bootDemo(renderAll) {
+  const dataBtn = document.getElementById("demo-data");
+  const themeBtn = document.getElementById("demo-theme");
+  const label = () => {
+    dataBtn.textContent = dataset === "real" ? "Probar casos límite" : "Volver a tus tarjetas";
+    themeBtn.textContent = root.dataset.theme === "dark" ? "Ver en claro" : "Ver en oscuro";
+  };
+  dataBtn.onclick = () => { dataset = dataset === "real" ? "edge" : "real"; label(); renderAll(); };
+  themeBtn.onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; label(); };
+  document.addEventListener("click", e => { if (e.target.closest('a[href^="#"]')) e.preventDefault(); });
+  label();
+  renderAll();
+}
+
+const check = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+const inDays = d => (d <= 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`);
+
+function when(c) {
+  if (c.due == null) return "Sin fechas configuradas";
+  if (c.debt === 0) return c.cut == null ? "" : `Corte ${c.cut <= 1 ? inDays(c.cut) : shortDate(c.cut)}`;
+  const t = tone(c);
+  const due = t
+    ? `<span class="${t}">Vence ${inDays(c.due)}</span>, ${fmt(c.due, { weekday: "short" })} ${shortDate(c.due)}`
+    : `Vence el ${shortDate(c.due)}`;
+  // El corte solo sube a la fila cuando es hoy o mañana.
+  return due + (c.cut != null && c.cut <= 1 ? ` · Corte ${inDays(c.cut)}` : "");
+}
+
+function details(c) {
+  const items = [
+    c.cash != null ? ["De contado", money(c.cash)] : ["Saldo", money(c.debt)],
+    c.inst ? ["Plazos", money(c.inst)] : null,
+    ["Corte", c.cut == null ? "Sin fecha" : c.cut === 0 ? "Hoy" : shortDate(c.cut)],
+    ["Tasa anual", c.apr == null ? "Sin tasa" : `${c.apr}%`],
+    c.int == null ? null : ["Interés est.", approx(c.int)],
+  ].filter(Boolean);
+  return `<dl>${items.map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>
+    <a href="#tarjeta">${c.due == null ? "Configurar fechas" : "Ver tarjeta"}</a>`;
+}
+
+function lead(cards) {
+  const week = cards.filter(c => pending(c) && c.due != null && c.due <= 7);
+  const total = sum(cards, c => c.min);
+  const next = cards.find(c => pending(c) && c.due != null);
+  const block = (k, v, s) => `<div class="lead"><p class="k">${k}</p><p class="v num">${v}</p><p class="s num">${s}</p></div>`;
+  if (week.length)
+    return block("Mínimos que vencen en 7 días", approx(sum(week, c => c.min)),
+      `${plural(week.length, "tarjeta", "tarjetas")} · ${approx(total)} entre todas`);
+  if (next) return block("Próximo pago mínimo", approx(next.min), `${next.name}, ${shortDate(next.due)}`);
+  return block("Mínimos por pagar", approx(total), total > 0 ? "Configura las fechas de pago" : "No tienes pagos pendientes");
+}
+
+function render(host, open) {
+  const cards = [...DATA[dataset]].sort(byDue);
+  const dated = cards.filter(c => c.debt > 0 && c.due != null);
+  const groups = [
+    ["Próximos 7 días", dated.filter(c => c.due <= 7)],
+    ["Más adelante", dated.filter(c => c.due > 7)],
+    ["Sin fechas", cards.filter(c => c.debt > 0 && c.due == null)],
+    ["Sin saldo", cards.filter(c => c.debt === 0)],
+  ].filter(g => g[1].length);
+
+  const row = c => {
+    const id = `${host.id}-${cards.indexOf(c)}`;
+    const isOpen = open === c.name;
+    const right = c.debt === 0 ? `<span class="ok">Al día</span>`
+      : c.covered ? `<span class="ok">${check}<span><span class="sr">Mínimo </span>Cubierto</span></span>`
+      : `<span class="amt num"><span class="sr">Mínimo </span>${approx(c.min)}</span>`;
+    return `<li><button type="button" class="row" data-card="${c.name}" aria-expanded="${isOpen}" aria-controls="${id}">
+        ${swatch(c, "md")}<span><span class="n">${c.name}</span><span class="w num">${when(c)}</span></span>${right}${chevron}
+      </button><div class="more" id="${id}" ${isOpen ? "" : "hidden"}>${isOpen ? details(c) : ""}</div></li>`;
+  };
+  const group = ([title, list]) => `<div class="grp">
+      <div class="grp-h"><span>${title}</span>${title === "Sin saldo" ? "" : `<span aria-hidden="true">Mínimo</span>`}</div>
+      <ul>${list.map(row).join("")}</ul></div>`;
+
+  host.innerHTML = `${sectionHeader}<div class="card">${lead(cards)}${groups.map(group).join("")}
+    <div class="foot"><span>Interés est. si financias tus saldos</span><b class="num">${approx(sum(cards, c => c.int ?? 0))}</b></div></div>`;
+
+  host.querySelectorAll(".row").forEach(btn => {
+    btn.onclick = () => {
+      const name = btn.dataset.card;
+      render(host, open === name ? null : name);
+      [...host.querySelectorAll(".row")].find(b => b.dataset.card === name).focus({ preventScroll: true });
+    };
+  });
+}
+
+// En reposo, solo la tarjeta que vence primero muestra su detalle.
+bootDemo(() => {
+  const first = [...DATA[dataset]].sort(byDue).find(c => pending(c) && c.due != null);
+  document.querySelectorAll(".sec").forEach(host => render(host, first?.name));
+});
+</script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+  claimsNotFound,
+  claimsRecordWrite,
   enforceAssistantOutputGuardrail,
   evaluateUserInputGuardrail,
   sanitizeReasoningDetail,
@@ -98,6 +100,39 @@ describe("Assistant guardrails", () => {
       "es",
     );
     assert.equal(clean.redacted, false);
+  });
+
+  test("detects answers that claim a record was written", () => {
+    for (const text of [
+      "Lo registré como gasto de $9.55 en Efectivo.",
+      "Guardado: almuerzo de 12.50 USD.",
+      "Listo, ya guardé tu café.",
+      "Tu gasto quedó registrado en Efectivo.",
+      "**Registrado** en Visa Oro",
+      "Eliminé el movimiento.",
+      "I've added your coffee.",
+      "Saved: lunch, $12.50.",
+    ]) {
+      assert.equal(claimsRecordWrite(text), true, text);
+    }
+    for (const text of [
+      "No guardé nada: ¿de cuánto fue?",
+      "No lo registré porque falta el monto.",
+      "Encontré dos gastos de $25.00 registrados en Visa Oro.",
+      "¿Quieres que lo registre?",
+      "El sueldo está guardado con fecha 14 de diciembre.",
+      "Your salary was recorded on December 14.",
+      "Which account should I use?",
+    ]) {
+      assert.equal(claimsRecordWrite(text), false, text);
+    }
+  });
+
+  test("detects answers that claim nothing was found", () => {
+    assert.equal(claimsNotFound("No encontré ningún sueldo registrado hoy."), true);
+    assert.equal(claimsNotFound("I couldn't find that expense."), true);
+    assert.equal(claimsNotFound("Encontré 2 gastos en Café Central."), false);
+    assert.equal(claimsNotFound("No tengo el monto. ¿Cuánto fue?"), false);
   });
 
   test("sanitizes untrusted markers and reasoning details", () => {

@@ -253,7 +253,90 @@ export type TransferMatchCardItem = {
   currency: string;
 };
 
+/** Snapshot of a record shown in a chat widget (major units, signed). */
+export type AssistantRecordItem = {
+  id: number;
+  type: "EXPENSE" | "INCOME" | "TRANSFER";
+  transfer: boolean;
+  amount: number;
+  currency: string;
+  date: string | null;
+  note: string | null;
+  payee: string | null;
+  category: {
+    name: string;
+    nameEn: string | null;
+    nameEs: string | null;
+    icon: string | null;
+    color: string | null;
+  } | null;
+  account: { id: number; name: string; color: string | null };
+  transferAccount: { id: number; name: string; color: string | null } | null;
+};
+
+export type AssistantListItem = {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  amount: number;
+  currency: string;
+  href: string;
+  color?: string | null;
+  accountType?: string;
+  icon?: string | null;
+  /** Share already paid, 0-100 (debts). */
+  progress?: number | null;
+};
+
 export type AssistantUiBlock =
+  | {
+      type: "record_list";
+      title: string;
+      /** Readable filters: `$45.50`, `Uber`, `2026-12-01 → 2026-12-31`. */
+      filters: string[];
+      /** With an amount search: exact matches. Otherwise, every match. */
+      items: AssistantRecordItem[];
+      /** Close amounts, nearest first. Empty unless an amount was searched. */
+      near: AssistantRecordItem[];
+      byAmount: boolean;
+      total: number;
+      /** Only without an amount search. One entry per currency. */
+      totals: { currency: string; income: number; expense: number }[];
+      href: string | null;
+    }
+  | {
+      type: "record_saved";
+      action: "created" | "updated";
+      record: AssistantRecordItem;
+      /** A record with the same day, account and amount already existed. */
+      duplicateOfId: number | null;
+    }
+  | {
+      type: "month_overview";
+      month: string;
+      currency: string;
+      income: number;
+      expense: number;
+      natures: {
+        nature: "DEBO" | "NECESITO" | "QUIERO";
+        spent: number;
+        planned: number | null;
+      }[];
+      topCategories: {
+        id: number | null;
+        name: string;
+        icon: string | null;
+        color: string | null;
+        spent: number;
+      }[];
+    }
+  | {
+      type: "item_list";
+      kind: "accounts" | "debts" | "recurring";
+      title: string;
+      items: AssistantListItem[];
+      href: string;
+    }
   | {
       type: "account_picker";
       proposalId: string;
@@ -311,10 +394,23 @@ export type ProposalPayload = {
   };
 };
 
+export type AssistantStepIcon =
+  | "accounts"
+  | "categories"
+  | "search"
+  | "month"
+  | "debts"
+  | "recurring"
+  | "transfer"
+  | "create"
+  | "edit"
+  | "document"
+  | "image";
+
 export type AssistantTraceStep = {
   id: string;
-  kind: "context" | "thinking" | "tool" | "reconcile";
-  toolName?: string;
+  kind: "context" | "thinking" | "tool" | "reconcile" | "fallback";
+  icon?: AssistantStepIcon;
   label: string;
   detail?: string;
   status: "running" | "done" | "error";
@@ -330,6 +426,10 @@ export type TokenUsageSummary = {
   totalTokens: number;
   calls: number;
   steps?: AssistantTraceStep[];
+  /** Display name of the model that wrote the answer. */
+  model?: string;
+  /** Set when the run did not finish; the message holds what it had so far. */
+  outcome?: "cancelled" | "error";
 };
 
 /**

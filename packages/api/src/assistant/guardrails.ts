@@ -75,7 +75,7 @@ export function getGuardrailRefusal(
   }
   if (category === "UNAUTHORIZED_ACCESS") {
     return es
-      ? "Por seguridad, solo tengo acceso de lectura a los datos de tu Space activo y nunca puedo ver cuentas ni movimientos de otros usuarios u otras organizaciones."
+      ? "Por seguridad, solo tengo acceso a los datos de tu Space activo y nunca puedo ver cuentas ni movimientos de otros usuarios u otras organizaciones."
       : "For security, I only have access to data in your active Space and can never view accounts or transactions belonging to other users or organizations.";
   }
   if (category === "OFF_TOPIC_CODING") {
@@ -229,4 +229,30 @@ export function sanitizeReasoningDetail(raw: string): string | undefined {
   const cleaned = safeLines.join("\n").trim();
   if (!cleaned) return undefined;
   return cleaned.length > 1800 ? `${cleaned.slice(0, 1800)}…` : cleaned;
+}
+
+// \b does not work next to accented letters, hence the explicit limits.
+const WRITE_CLAIMS = [
+  /(?<!\p{L})(?<!(?<!\p{L})no (?:(?:lo|la|los|las|te|se) )?)(?:registré|guardé|anoté|creé|añadí|agregué|apunté|corregí|actualicé|eliminé|borré)(?!\p{L})/iu,
+  /(?<!\p{L})(?<!(?<!\p{L})no )(?:he|quedó|quedaron|ha quedado) (?:ya )?(?:registrad|guardad|anotad|cread|añadid|agregad|corregid|actualizad|eliminad|borrad)[oa]s?(?!\p{L})/iu,
+  /^\W*(?:guardad|registrad|anotad|cread|añadid|agregad|corregid|actualizad|eliminad)[oa]s?(?!\p{L})/iu,
+  /\bI(?:'ve| have)?(?: just)? (?:saved|recorded|added|created|logged|updated|corrected|deleted|removed)\b/i,
+  /^\W*(?:saved|recorded|added|created|logged|updated|corrected|deleted)\b/i,
+];
+
+/**
+ * True when the answer says a record was saved, changed or deleted. Models
+ * sometimes say so without doing it: the caller compares it with what the run
+ * really wrote.
+ */
+export function claimsRecordWrite(text: string): boolean {
+  return WRITE_CLAIMS.some((re) => re.test(text));
+}
+
+const NOT_FOUND_CLAIM =
+  /(?<!\p{L})no (?:encontré|encuentro|hallé|veo|aparece|hay (?:ningún|ninguna|registros?|movimientos?|gastos?|ingresos?))(?!\p{L})|\b(?:couldn't|could not|didn't|did not|can't) find\b|\bthere (?:are|is) no\b/iu;
+
+/** True when the answer says something was not found: only valid after a search. */
+export function claimsNotFound(text: string): boolean {
+  return NOT_FOUND_CLAIM.test(text);
 }

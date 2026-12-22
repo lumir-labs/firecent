@@ -2,3 +2,48 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@app/lib/globals.css";
+
+/* Assistant: text of the step in progress. */
+@utility assistant-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--muted-foreground) 0%,
+    var(--foreground) 45%,
+    var(--muted-foreground) 90%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: assistant-shimmer 1.8s linear infinite;
+}
+
+@keyframes assistant-shimmer {
+  from {
+    background-position: 110% 0;
+  }
+  to {
+    background-position: -110% 0;
+  }
+}
+
+/* Assistant: caret after the last streamed paragraph. */
+@utility assistant-caret {
+  & > :last-child::after {
+    content: "";
+    display: inline-block;
+    width: 0.45em;
+    height: 1em;
+    margin-left: 0.15em;
+    vertical-align: -0.15em;
+    border-radius: 2px;
+    background: var(--primary);
+    animation: assistant-blink 1s steps(2, start) infinite;
+  }
+}
+
+@keyframes assistant-blink {
+  to {
+    visibility: hidden;
+  }
+}

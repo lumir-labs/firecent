@@ -717,26 +717,26 @@
       "hint": "Puedes cambiar el nombre en cualquier momento.",
       "submit": "Crear mi Space",
       "submitting": "Creando tu Space...",
-        "inputLabel": "Nombre de tu Space",
-        "suggestionsLabel": "Nombres sugeridos",
-        "suggestions": {
-          "group": [
-            "Familia",
-            "Casa",
-            "Amigos",
-            "Viaje"
-          ],
-          "personal": [
-            "Mis finanzas",
-            "Personal",
-            "Ahorros"
-          ],
-          "business": [
-            "Mi negocio",
-            "Equipo",
-            "Oficina"
-          ]
-        }
+      "inputLabel": "Nombre de tu Space",
+      "suggestionsLabel": "Nombres sugeridos",
+      "suggestions": {
+        "group": [
+          "Familia",
+          "Casa",
+          "Amigos",
+          "Viaje"
+        ],
+        "personal": [
+          "Mis finanzas",
+          "Personal",
+          "Ahorros"
+        ],
+        "business": [
+          "Mi negocio",
+          "Equipo",
+          "Oficina"
+        ]
+      }
     },
     "success": {
       "title": "¡Listo!",
@@ -1666,6 +1666,24 @@
     }
   },
   "Recurring": {
+    "backToManualToast": "Reanudado en Manual: hay fechas vencidas por revisar",
+    "autoNeedsFutureStart": "Automático requiere empezar hoy o después.",
+    "autoNeedsUpToDate": "Confirma u omite lo que ya toca antes de activar Auto.",
+    "historyTitle": "Historial",
+    "historyEmpty": "Todavía no hay movimientos registrados.",
+    "historyTotal": "Registrados: {count} · Total {total}",
+    "historySkipped": "Omitido",
+    "historyDeleted": "Movimiento eliminado",
+    "errorToast": "No se pudo guardar. Intenta de nuevo.",
+    "deleteConfirm": "Toca de nuevo para eliminar",
+    "recordAmount": "Registrar {amount}",
+    "estimateHint": "Estimado {amount}. Escribe el monto real.",
+    "amountHint": "Ajusta el monto si fue distinto.",
+    "date": "Fecha",
+    "receivedIn": "Entró a",
+    "paidFrom": "Se pagó desde",
+    "overdueDays": "Vencido {days} d",
+    "confirmTitle": "Confirmar {name}",
     "title": "Recurrentes",
     "addRecurring": "Nuevo recurrente",
     "retry": "Intentar de nuevo",
@@ -1674,6 +1692,7 @@
     "heroLabel": "Pagos recurrentes",
     "heroSub": "al mes en {count} pagos",
     "tabs": {
+      "history": "Historial",
       "upcoming": "Próximos",
       "all": "Todos"
     },
@@ -1693,8 +1712,8 @@
     "delete": "Eliminar",
     "howAdded": "Cómo se registra",
     "autoNeedsFixed": "Automático requiere monto fijo.",
-    "autoHint": "Firecent lo agrega el día que toca con este monto.",
-    "manualHint": "Firecent te pregunta ese día para confirmar o ajustar el monto.",
+    "autoHint": "Firecent lo registra solo el día que toca, con este monto y esta cuenta.",
+    "manualHint": "Ese día confirmas el monto, la cuenta y la fecha.",
     "nextDate": "próximo {date}",
     "account": "Cuenta",
     "category": "Categoría",
@@ -1800,58 +1819,34 @@
     }
   },
   "Assistant": {
-    "title": "{aiName}",
-    "subtitle": "Lee tus cuentas y estados de cuenta · Nunca guarda nada sin tu aprobación",
     "newChat": "Nuevo chat",
-    "history": "Historial de chats",
     "conversations": "Conversaciones",
-    "noThreadsYet": "Aún no tienes conversaciones. Sube un estado de cuenta o haz una pregunta.",
-    "messagesCount": "{count} mensajes",
-    "pendingTag": "Pendiente",
-    "runningTag": "En curso…",
+    "noThreadsYet": "Aquí quedarán tus conversaciones.",
+    "pendingTag": "Por revisar",
+    "runningTag": "Trabajando…",
     "deleteThread": "Eliminar conversación",
     "threadDeleted": "Conversación eliminada",
-    "welcomeTitle": "Hola, soy {aiName}. Importa estados de cuenta o pregúntame",
-    "welcomeSubtitle": "PDF, Excel, CSV o captura de pantalla · Conciliación exacta de balances y transferencias",
-    "uploadCtaTitle": "Arrastra o sube un estado de cuenta",
-    "uploadCtaBody": "Detecto la cuenta, matcheo comercios y categorías de tu DB, verifico el balance final y cuadro transferencias entre sesiones.",
-    "dropOverlayTitle": "Suelta tu estado de cuenta aquí",
+    "dropOverlayTitle": "Suelta tus archivos aquí",
     "dropOverlaySubtitle": "Soporta PDF, Excel (.xlsx/.xls), CSV e imágenes",
-    "unmatchedCardTitle": "Transferencias sin contraparte",
-    "unmatchedCardBody": "Quedan abiertas y se cuadran automáticamente al subir el otro estado de cuenta (±5 días).",
-    "unmatchedMobileBanner": "{count} transferencias esperando contraparte",
-    "see": "Ver",
-    "tryAsking": "Prueba preguntar",
     "prompts": {
-      "monthOverview": "¿Cómo voy este mes en gastos e ingresos?",
-      "unmatchedTransfers": "¿Qué transferencias tengo pendientes de cuadrar?",
-      "topSpending": "¿En qué categorías he gastado más este mes?"
+      "unmatchedTransfers": "¿Qué transferencias tengo pendientes de cuadrar?"
     },
     "privateChatNote": "Solo tú puedes ver este chat",
-    "readOnlyBadge": "Solo guarda si apruebas",
-    "composerPlaceholder": "Pregúntale a {aiName} o adjunta un estado de cuenta…",
+    "composerPlaceholder": "Escríbele a {aiName}",
     "attachFile": "Adjuntar archivo",
     "removeAttachment": "Quitar archivo",
     "parsingFile": "Procesando archivo…",
     "fileParseError": "No se pudo leer el archivo.",
-    "defaultAnalyzePrompt": "Analiza este estado de cuenta y prepara las transacciones.",
     "send": "Enviar",
     "stop": "Detener",
     "sendError": "No se pudo completar la respuesta. Intenta de nuevo.",
-    "disclaimer": "Nada se guarda en tu base de datos hasta que apruebes el lote en la revisión.",
     "pdfPasswordNeeded": "{name} está protegido con contraseña",
     "pdfWrongPassword": "Contraseña incorrecta para {name}",
     "pdfPasswordPlaceholder": "Contraseña del PDF",
     "unlock": "Desbloquear",
-    "attBadgePdfText": "{pages} págs · texto",
-    "attBadgePdfScan": "{pages} págs · visión",
-    "attBadgeRows": "{rows} filas",
-    "status": {
-      "readingStatement": "Leyendo estado de cuenta…",
-      "thinking": "Consultando tu Space…"
-    },
     "trace": {
-      "completedSummary": "{count} pasos · {duration}"
+      "thinking": "Pensando…",
+      "thoughtFor": "Pensó {duration}"
     },
     "blocks": {
       "accountPickerEyebrow": "Confirmar cuenta",
@@ -1956,7 +1951,96 @@
       "importing": "Importando…",
       "appliedToast": "Se importaron {count} transacciones en lote",
       "applyError": "No se pudo importar el lote"
-    }
+    },
+    "tagline": "{aiName} lee tus cuentas, busca movimientos y los registra por ti.",
+    "greeting": "¿Qué revisamos, {name}?",
+    "greetingNoName": "¿Qué revisamos hoy?",
+    "modes": {
+      "label": "Qué quieres hacer",
+      "ask": "Preguntar",
+      "search": "Buscar",
+      "record": "Registrar",
+      "import": "Importar"
+    },
+    "placeholders": {
+      "ask": "Pregunta sobre tu dinero",
+      "search": "Un monto, un comercio, una nota…",
+      "record": "Ej.: 12.50 en café con la tarjeta",
+      "import": "Adjunta un estado de cuenta"
+    },
+    "starters": {
+      "ask1": "¿Cómo voy este mes?",
+      "ask2": "¿En qué gasté más este mes?",
+      "ask3": "¿Qué pagos se me vienen?",
+      "search1": "Busca un gasto de 25",
+      "search2": "Mis gastos más recientes",
+      "search3": "Ingresos de este mes",
+      "record1": "Gasté 5 en café",
+      "record2": "Pagué 30 de gasolina ayer",
+      "record3": "Me depositaron 100"
+    },
+    "importHint": "PDF, Excel, CSV o foto. Reviso duplicados y el saldo final, y nada se importa hasta que lo apruebes.",
+    "unmatchedTitle": "{count, plural, one {# transferencia sin pareja} other {# transferencias sin pareja}}",
+    "unmatchedBody": "Se emparejan solas al importar el estado de la otra cuenta.",
+    "deleteThreadNamed": "Eliminar {title}",
+    "deleteTitle": "¿Eliminar esta conversación?",
+    "deleteBody": "Los movimientos que guardaste desde aquí se quedan en tus cuentas.",
+    "deleteConfirm": "Eliminar",
+    "deleteCancel": "Cancelar",
+    "backToChats": "Volver a tus chats",
+    "notFoundTitle": "No encontramos esta conversación",
+    "notFoundBody": "Puede que la hayas eliminado.",
+    "stopped": "Detuviste la respuesta.",
+    "noAnswer": "Este mensaje se quedó sin respuesta completa.",
+    "retry": "Reintentar",
+    "attachPhoto": "Foto o captura",
+    "attachStatement": "PDF, Excel o CSV",
+    "dictation": {
+      "start": "Dictar",
+      "stop": "Terminar dictado",
+      "listening": "Te escucho…",
+      "blocked": "Permite el micrófono en tu navegador para dictar.",
+      "failed": "No se pudo usar el dictado. Intenta de nuevo."
+    },
+    "models": {
+      "choose": "Elegir modelo",
+      "autoHint": "Usa el mejor y cambia solo si uno no responde",
+      "preferLabel": "Preferir uno (los demás quedan de respaldo)",
+      "vision": "ve imágenes",
+      "hints": {
+        "balanced": "Equilibrado",
+        "fastest": "El más rápido",
+        "reasoning": "Razona más, tarda más",
+        "experimental": "Experimental, puede no responder"
+      }
+    },
+    "widgets": {
+      "count": "{count, plural, one {# movimiento} other {# movimientos}}",
+      "spent": "Gastado",
+      "received": "Recibido",
+      "near": "Montos cercanos",
+      "noExact": "Ninguno con ese monto exacto.",
+      "uncategorized": "Sin categoría",
+      "showMore": "Ver {count} más",
+      "showLess": "Ver menos",
+      "viewAll": "Ver los {count} en Movimientos",
+      "created": "Movimiento guardado",
+      "updated": "Movimiento corregido",
+      "undone": "Movimiento eliminado",
+      "undo": "Deshacer",
+      "restore": "Restaurar",
+      "review": "Revisar",
+      "duplicate": "Ya había uno igual ese día.",
+      "viewOther": "Ver el otro",
+      "actionFailed": "No se pudo completar. Intenta de nuevo.",
+      "income": "Ingresos",
+      "expenses": "Gastos",
+      "net": "Neto",
+      "topCategories": "En qué se fue",
+      "viewMonth": "Ver movimientos del mes",
+      "openSection": "Abrir sección"
+    },
+    "noAnswerFile": "Este mensaje se quedó sin respuesta completa. Adjunta el archivo de nuevo para reintentar."
   },
   "Notifications": {
     "title": "Notificaciones",

@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>firecent · Ciclo de tarjetas · Propuesta B · Opciones de figura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens: mismos valores que packages/lib/src/tokens/tokens.css */
+:root{
+  --background:#f4f6fa; --foreground:#0b1220; --card:#ffffff; --muted:#eef1f6; --muted-foreground:#566275;
+  --accent:#f1f4f9; --border:#e2e8f0; --line:#b6c0cf; --destructive:#dc2626; --destructive-soft:#fdecec;
+  --positive:#047857; --warning:#b45309; --warning-soft:#fdf1e0; --primary-text:#5046e0; --ring:#7c5cff; --seg-on:#ffffff;
+  --font:Inter,ui-sans-serif,system-ui,sans-serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --background:#0b1220; --foreground:#f4f6fa; --card:#11192a; --muted:#17202f; --muted-foreground:#94a3b8;
+  --accent:#182236; --border:#1e293b; --line:#475569; --destructive:#f87171; --destructive-soft:#3a1a22;
+  --positive:#34d399; --warning:#fbbf24; --warning-soft:#33270f; --primary-text:#a99bff; --ring:#a78bfa; --seg-on:#2a3750;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--background);color:var(--foreground);font:400 15px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,p,dl,dd,ul,figure{margin:0;padding:0}
+ul{list-style:none}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Marco de la propuesta (no es parte del componente) */
+.page{max-width:1056px;margin:0 auto;padding:40px 16px 72px;display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px}
+.page-head>div:first-child{min-width:0;max-width:60ch;display:grid;gap:6px}
+.page-head h1{font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.page-head p{color:var(--muted-foreground)}
+.demo{display:flex;flex-wrap:wrap;gap:8px}
+.demo button{min-height:36px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--card);font-size:13px;font-weight:500}
+.demo button:hover{background:var(--accent)}
+.stage{display:flex;flex-wrap:wrap;gap:32px 40px;align-items:flex-start}
+.stage figure{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.stage figcaption{font-size:12px;color:var(--muted-foreground)}
+.f-web{width:592px;max-width:100%}
+.f-mob{width:360px;max-width:100%}
+@media (max-width:700px){.f-mob{display:none!important}}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px 40px;padding-top:28px;border-top:1px solid var(--border)}
+.notes h2{font-size:14px;font-weight:600;margin-bottom:4px}
+.notes p{font-size:14px;color:var(--muted-foreground);max-width:60ch}
+
+/* Piezas que ya existen en la app: SectionHeader, Card plain, AccountSwatch */
+.sec{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.sec-h h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.sec-h a{display:inline-flex;align-items:center;gap:2px;font-size:14px;font-weight:500;color:var(--primary-text)}
+.sec-h a:hover{text-decoration:underline;text-underline-offset:3px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;min-width:0}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sw{position:relative;display:inline-flex;flex:none;flex-direction:column;justify-content:space-between;width:30px;height:19px;padding:3px 4px;border:1px solid;border-radius:4px;overflow:hidden}
+.sw i{display:block;width:6px;height:4px;border-radius:1.5px;background:currentColor;opacity:.42}
+.sw b{align-self:flex-end;width:7px;height:4px;border-radius:4px;background:currentColor;opacity:.5}
+.sw.md{width:44px;height:28px;padding:4px 5px;border-radius:6px}
+.sw.md i{width:8px;height:6px}
+.sw.md b{width:11px;height:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Propuesta B: un solo calendario para todas las tarjetas y una tabla con una sola columna de dinero. */
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:14px 20px;padding:20px 20px 0}
+.top .v{font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.025em}
+.top .s{font-size:13px;color:var(--muted-foreground)}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--muted)}
+.seg button{min-height:32px;padding:0 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--muted-foreground)}
+.seg button:hover{color:var(--foreground)}
+.seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--foreground);box-shadow:0 1px 2px rgb(11 18 32 / .14)}
+
+table{width:100%;border-collapse:collapse;border-top:1px solid var(--border)}
+th{font-weight:500;font-size:12px;color:var(--muted-foreground);text-align:left;padding:10px 8px 6px;white-space:nowrap}
+th .g{display:inline-flex;align-items:center;gap:6px}
+.g-pay{position:relative;width:11px;height:11px;border-left:2px solid var(--muted-foreground)}
+.g-pay::after{content:"";position:absolute;left:0;top:0;width:8px;height:6px;border-radius:0 2px 2px 0;background:var(--muted-foreground)}
+.g-cut{width:8px;height:8px;border:2px solid var(--muted-foreground);border-radius:50%}
+td{height:52px;padding:6px 8px;font-size:14px;vertical-align:middle}
+tbody tr{position:relative}
+tbody tr:hover,tbody tr:focus-within{background:var(--accent)}
+th:first-child,td:first-child{padding-left:20px}
+th:last-child,td:last-child{padding-right:20px;text-align:right}
+.nm{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.3;font-weight:600}
+.nm span:last-child{min-width:0;overflow-wrap:anywhere}
+.nm::after{content:"";position:absolute;inset:0}
+.nm:focus-visible{outline:none}
+.nm:focus-visible::after{outline:2px solid var(--ring);outline-offset:-3px;border-radius:10px}
+.d{width:84px;white-space:nowrap;color:var(--muted-foreground)}
+.d.p{color:var(--foreground)}
+.pill{display:inline-block;margin-left:-7px;padding:2px 7px;border-radius:6px;font-weight:600}
+.pill.urgent{color:var(--destructive);background:var(--destructive-soft)}
+.pill.soon{color:var(--warning);background:var(--warning-soft)}
+.m{width:116px;font-weight:600;white-space:nowrap}
+.m small{display:block;font-size:12px;font-weight:400;color:var(--muted-foreground)}
+.m .ok{font-size:13px;font-weight:500;color:var(--positive)}
+.cfg{font-size:13px;font-weight:500;color:var(--primary-text)}
+@container (max-width:460px){
+  .top{padding:18px 16px 0}
+  .seg{display:flex;width:100%}
+  .seg button{flex:1;text-align:center;min-height:36px;padding:0 6px}
+  th,td{padding-left:5px;padding-right:5px}
+  th:first-child,td:first-child{padding-left:16px}
+  th:last-child,td:last-child{padding-right:16px}
+  .nm{gap:9px}
+  .d{width:60px;font-size:13px}
+  .m{width:88px}
+  .pill{margin-left:-5px;padding:2px 5px}
+}
+
+/* Figura: lo único que cambia respecto a la propuesta B */
+:root{--cell:#e7ebf3;--cell-alt:#d8dfea;--pole:#94a0b3;--edge:rgb(255 255 255 / 0)}
+:root[data-theme="dark"]{--cell:#1c2739;--cell-alt:#28364d;--pole:#64748b;--edge:rgb(255 255 255 / .24)}
+.tint{--ck:var(--c)}
+:root[data-theme="dark"] .tint{--ck:color-mix(in srgb,var(--c) 58%,#fff)}
+.fig{margin:20px 20px 16px}
+.fig em{font-style:normal;font-weight:600;font-size:12px;line-height:1;white-space:nowrap}
+.fig [data-i]{transition:opacity .15s ease}
+.fig.focus [data-i]:not(.on){opacity:.18}
+.ax{position:absolute;bottom:0;font-size:11px;line-height:14px;color:var(--muted-foreground);white-space:nowrap}
+.ring{display:block;flex:none;width:11px;height:11px;border:2.5px solid var(--ck);border-radius:50%;background:var(--card)}
+
+/* Opción 1: regla de días. Una celda por día; el tono alterna cada semana.
+   Cada marca trae dos niveles (ancho y angosto) y la container query elige, sin medir en JS. */
+.f1{--bar:26px;--stem:31px;--step:24px;--drop:9px;--dstep:17px;--top:var(--tw);--low:var(--bw);
+  --up:calc(var(--stem) + var(--top) * var(--step));
+  --down:calc(var(--drop) + var(--low) * var(--dstep) + 11px);
+  display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:var(--up) var(--bar) var(--down) 26px;column-gap:14px}
+.f1 .cap{grid-column:1;font-size:12px;line-height:19px;color:var(--muted-foreground)}
+.f1 .cap.p{grid-row:1;align-self:end;margin-bottom:calc(var(--stem) - 19px)}
+.f1 .cap.c{grid-row:3;padding-top:5px}
+.plot{position:relative;grid-column:2;grid-row:1 / -1}
+.plot>*{position:absolute}
+.day{top:var(--up);height:var(--bar);padding:0 1px}
+.day::before{content:"";display:block;height:100%;border-radius:3px;background:var(--fill,var(--cell))}
+.day.alt::before{background:var(--fill,var(--cell-alt))}
+.day.wk{padding-left:3px}
+.day.run.urgent{--fill:color-mix(in srgb,var(--destructive) 42%,var(--card))}
+.day.run.soon{--fill:color-mix(in srgb,var(--warning) 42%,var(--card))}
+.day.run.calm{--fill:color-mix(in srgb,var(--primary-text) 30%,var(--card))}
+.flag{--l:var(--lw);--h:calc(var(--stem) + var(--l) * var(--step));top:calc(var(--up) - var(--h));height:var(--h);width:2px;margin-left:-1px;background:var(--pole)}
+.flag.urgent{background:var(--destructive)}
+.flag.soon{background:var(--warning)}
+.flag>span{position:absolute;left:2px;top:0;display:flex;align-items:center;gap:5px}
+.flag .sw{border-radius:0 4px 4px 0}
+.flag.urgent em{color:var(--destructive)}
+.flag.soon em{color:var(--warning)}
+.drop{--l:var(--lw);top:calc(var(--up) + var(--bar));height:calc(var(--drop) + var(--l) * var(--dstep));width:2px;margin-left:-1px;background:var(--ck)}
+.drop>span{position:absolute;left:-4.5px;top:100%;display:flex;align-items:center;gap:4px}
+.drop em{font-weight:500;color:var(--muted-foreground)}
+
+/* Opción 2: escalera. Una pista por tarjeta, en el mismo orden de la tabla. El largo son los días que faltan. */
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:12px;font-size:12px;color:var(--muted-foreground)}
+.lg span,.g{display:inline-flex;align-items:center;gap:6px}
+.g-bar{width:14px;height:8px;border-radius:3px;background:var(--muted-foreground)}
+.lane{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:12px;margin-bottom:6px}
+.track{position:relative;height:22px;border-radius:6px;background:linear-gradient(90deg,var(--card) 2px,transparent 2px) -1px 0 / var(--week) 100% var(--cell)}
+.track>*{position:absolute}
+.fill{inset:0 auto 0 0;min-width:6px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--edge)}
+.fill em{position:absolute;right:8px;top:5px}
+.out{top:5px;padding-left:7px}
+.out.urgent{color:var(--destructive)}
+.out.soon{color:var(--warning)}
+.out.past{padding-left:14px}
+.cutp{top:3px;display:flex;align-items:center;gap:4px;height:16px;margin-left:-8px;padding:0 6px 0 2.5px;border-radius:8px;background:var(--card)}
+.cutp em{font-weight:500;font-size:11px;color:var(--muted-foreground)}
+.cutp.bare{padding-right:2.5px}
+.cutp.left{flex-direction:row-reverse;margin-left:8px;padding:0 2.5px 0 6px;transform:translateX(-100%)}
+.scale{position:relative;height:16px;margin-left:42px}
+.scale .ax{transform:translateX(-50%)}
+.scale .ax:first-child{transform:none}
+
+@container (max-width:460px){
+  .fig{margin:18px 16px 14px}
+  .f1{--stem:27px;--step:20px;--top:var(--tn);--low:var(--bn);column-gap:8px}
+  .f1 .flag,.f1 .drop{--l:var(--ln)}
+  .f1 .cap{font-size:11px;line-height:15px}
+  .f1 .cap.p{margin-bottom:calc(var(--stem) - 15px)}
+  .f1 .cap.c{padding-top:7px}
+  .f1 .flag .sw{width:22px;height:15px;padding:2px 3px}
+  .f1 .flag .sw i{width:5px;height:3px}
+  .f1 .flag .sw b{width:6px;height:3px}
+  .f1 .flag>span{gap:3px}
+  .f1 em{font-size:11px}
+  .f1 .day{padding:0 .5px}
+  .f1 .day.wk{padding-left:2px}
+  .f1 .ax{font-size:10px}
+  .lane{gap:10px}
+  .scale{margin-left:40px}
+}
+
+/* Marco de comparación */
+.opt{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.opt+.opt{padding-top:36px;border-top:1px solid var(--border)}
+.opt-h{max-width:66ch;display:grid;gap:4px}
+.opt-h h2{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.opt-h p{font-size:14px;color:var(--muted-foreground)}
+</style>
+</head>
+<body>
+<main class="page">
+<header class="page-head">
+  <div><h1>Propuesta B: dos opciones para la figura</h1><p>El total, el selector y la tabla se mantienen. Los números de la figura son los días que faltan; las fechas siguen en la tabla.</p></div>
+  <div class="demo"><button id="demo-data" type="button">Probar casos límite</button><button id="demo-theme" type="button">Ver en oscuro</button></div>
+</header>
+<section class="opt">
+  <div class="opt-h"><h2>Opción 1: regla de días</h2><p>La barra es más gruesa y cada celda es un día. El tono cambia cada semana, y las celdas rojas son los días que quedan hasta el próximo pago. Las banderas muestran cuánto falta para cada pago; los círculos de abajo, cuánto falta para cada corte.</p></div>
+  <div class="stage">
+    <figure class="f-web"><figcaption>Columna del inicio en web</figcaption><div class="sec" id="web1" data-fig="1"></div></figure>
+    <figure class="f-mob"><figcaption>Móvil</figcaption><div class="sec" id="mob1" data-fig="1"></div></figure>
+  </div>
+</section>
+<section class="opt">
+  <div class="opt-h"><h2>Opción 2: escalera</h2><p>Cada tarjeta tiene su barra, en el mismo orden que la tabla. Mientras más larga, más días faltan para pagar. El corte va en la misma fila, así que se ve de qué tarjeta es.</p></div>
+  <div class="stage">
+    <figure class="f-web"><figcaption>Columna del inicio en web</figcaption><div class="sec" id="web2" data-fig="2"></div></figure>
+    <figure class="f-mob"><figcaption>Móvil</figcaption><div class="sec" id="mob2" data-fig="2"></div></figure>
+  </div>
+</section>
+</main>
+<script>
+/* Datos. "real" son las cifras de la captura; "edge" son ejemplos inventados. */
+const TODAY = Date.UTC(2026, 11, 1);
+const solid = (top, mid, low) => ({ bg: `linear-gradient(135deg,${top},${mid} 50%,${low})`, ink: "#fff", edge: "rgba(255,255,255,.18)", accent: mid });
+const F = {
+  blue: solid("#1f5db8", "#0148af", "#01347e"),
+  red: solid("#ef4050", "#e8192c", "#a71220"),
+  green: solid("#63a957", "#4c9a3f", "#376f2d"),
+  navy: solid("#24348f", "#0a1a7a", "#071358"),
+  slate: solid("#4c596c", "#334155", "#252f3d"),
+  violet: solid("#8f58ef", "#7c3aed", "#592aab"),
+  gold: { bg: "linear-gradient(135deg,#b8861b,#ebd282 42%,#d4a63a 70%,#996c14)", ink: "#261903", edge: "rgba(255,245,204,.55)", accent: "#c9982e" },
+};
+const DATA = {
+  real: [
+    { name: "UNO Cuscatlan", f: F.blue, debt: 346.54, cash: 346.54, apr: 50, min: 20.02, int: 14.24, cut: 0, due: 25 },
+    { name: "FarmaValue Davivienda", f: F.red, debt: 2048.01, cash: 2048.01, apr: 47, min: 66.01, int: 83.2, cut: 7, due: 2 },
+    { name: "Selectos Agrícola", f: F.green, debt: 506.33, cash: 506.33, apr: 39.9, min: 25.04, int: 16.6, cut: 8, due: 3 },
+    { name: "Gold Agrícola", f: F.gold, debt: 1898.65, cash: 1898.65, apr: 27.9, min: 0, covered: true, int: 44.46, cut: 20, due: 16 },
+    { name: "Credisiman", f: F.navy, debt: 683.74, cash: 683.74, apr: 45, min: 17.97, int: 27.72, cut: 23, due: 20 },
+  ],
+  edge: [
+    { name: "Signature Platinum Cashback Internacional", f: F.slate, debt: 1650, cash: 1240, apr: 52, min: 62.1, int: 54.1, inst: 85, cut: 14, due: 0 },
+    { name: "Sin tasa configurada", f: F.violet, debt: 410, cash: null, apr: null, min: 15, int: null, cut: 9, due: 4 },
+    { name: "Vence el mismo día", f: F.green, debt: 300, cash: 120.5, apr: 36, min: 14, int: 8.88, cut: 9, due: 4 },
+    { name: "Sin saldo", f: F.gold, debt: 0, cash: 0, apr: 27.9, min: 0, int: 0, cut: 18, due: 8 },
+    { name: "Sin fechas", f: F.red, debt: 220, cash: null, apr: 60, min: 12.4, int: 10.85, cut: null, due: null },
+  ],
+};
+
+/* Formato */
+const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const approx = n => (n > 0 ? "~" : "") + money(n);
+const at = d => new Date(TODAY + d * 864e5);
+const fmt = (d, o) => new Intl.DateTimeFormat("es", { timeZone: "UTC", ...o }).format(at(d)).replace(/\./g, "");
+const shortDate = d => fmt(d, { day: "numeric", month: "short" });
+const sum = (list, get) => list.reduce((t, c) => t + get(c), 0);
+const byDue = (a, b) => (a.due ?? 999) - (b.due ?? 999);
+const pending = c => c.debt > 0 && !c.covered;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/* Umbrales actuales: hasta 3 días es urgente, hasta 7 es pronto. Un mínimo cubierto no alerta. */
+const tone = c => (!pending(c) || c.due == null ? "" : c.due <= 3 ? "urgent" : c.due <= 7 ? "soon" : "");
+const swatch = (c, cls = "") =>
+  `<span class="sw ${cls}" aria-hidden="true" style="background:${c.f.bg};border-color:${c.f.edge};color:${c.f.ink}"><i></i><b></b></span>`;
+const chevron = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
+const sectionHeader = `<div class="sec-h"><h3>Ciclo de tarjetas</h3><a href="#cuentas">Ver cuentas ${chevron}</a></div>`;
+
+/* Controles de la demo */
+let dataset = "real";
+const root = document.documentElement;
+root.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+function bootDemo(renderAll) {
+  const dataBtn = document.getElementById("demo-data");
+  const themeBtn = document.getElementById("demo-theme");
+  const label = () => {
+    dataBtn.textContent = dataset === "real" ? "Probar casos límite" : "Volver a tus tarjetas";
+    themeBtn.textContent = root.dataset.theme === "dark" ? "Ver en claro" : "Ver en oscuro";
+  };
+  dataBtn.onclick = () => { dataset = dataset === "real" ? "edge" : "real"; label(); renderAll(); };
+  themeBtn.onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; label(); };
+  document.addEventListener("click", e => { if (e.target.closest('a[href^="#"]')) e.preventDefault(); });
+  label();
+  renderAll();
+}
+
+const count = d => (d <= 0 ? "Hoy" : `${d}d`);
+const hasPay = c => c.due != null && c.debt > 0;
+/* La ventana deja aire tras la última fecha para que su texto no se corte. */
+const windowOf = cards => Math.max(30, ...cards.map(c => Math.max(hasPay(c) ? c.due + 4 : 0, c.cut == null ? 0 : c.cut + 4)));
+const weekLabels = (span, x) => {
+  const out = [];
+  for (let d = 0; d <= span; d += span > 45 ? 14 : 7)
+    out.push(`<span class="ax" style="left:${x(d)}%">${d === 0 ? "Hoy" : `${d / 7} sem`}</span>`);
+  return out.join("");
+};
+
+/* Nivel de cada marca, de derecha a izquierda: si la siguiente está a menos de "gap" días, sube uno.
+   Así ningún texto queda sobre el asta de otra marca. */
+function levels(list, get, gap) {
+  const out = new Map();
+  let prev = null, level = 0;
+  [...list].sort((a, b) => get(b) - get(a)).forEach(c => {
+    level = prev && get(prev) - get(c) < gap ? level + 1 : 0;
+    out.set(c, level);
+    prev = c;
+  });
+  return out;
+}
+const maxOf = map => Math.max(0, ...map.values());
+
+/* Opción 1: regla de días */
+function ruler(cards) {
+  const span = windowOf(cards), n = span + 1;
+  const start = d => (d / n) * 100, mid = d => ((d + 0.5) / n) * 100;
+  const id = c => cards.indexOf(c);
+  const pays = cards.filter(hasPay), cuts = cards.filter(c => c.cut != null);
+  // Días que ocupa cada marca con su texto: web (~16 px por día) y móvil (~9 px por día).
+  const k = n / 31;
+  const pw = levels(pays, c => c.due, 3.9 * k), pn = levels(pays, c => c.due, 5.5 * k);
+  const cw = levels(cuts, c => c.cut, 2.5 * k), cn = levels(cuts, c => c.cut, 3.9 * k);
+  const next = pays.find(pending);
+
+  const days = Array.from({ length: n }, (_, d) => {
+    const due = pays.filter(c => c.due === d);
+    const run = next && d < next.due ? `run ${tone(next) || "calm"}` : "";
+    const fill = due.length === 1 ? due[0].f.bg
+      : due.length ? `linear-gradient(${due.map((c, i) => `${c.f.accent} ${(i / due.length) * 100}% ${((i + 1) / due.length) * 100}%`).join(",")})` : "";
+    return `<i class="day ${Math.floor(d / 7) % 2 ? "alt" : ""} ${d && d % 7 === 0 ? "wk" : ""} ${fill ? "" : run}" style="left:${start(d)}%;width:${100 / n}%${fill ? `;--fill:${fill}` : ""}"></i>`;
+  });
+
+  return `<div class="fig f1" aria-hidden="true" style="--tw:${maxOf(pw)};--tn:${maxOf(pn)};--bw:${maxOf(cw)};--bn:${maxOf(cn)}">
+    <span class="cap p">Pago</span><span class="cap c">Corte</span>
+    <div class="plot">
+      ${days.join("")}
+      ${pays.map(c => `<span class="flag ${tone(c)}" data-i="${id(c)}" title="${c.name}: pago ${shortDate(c.due)}" style="left:${mid(c.due)}%;--lw:${pw.get(c)};--ln:${pn.get(c)}"><span>${swatch(c)}<em class="num">${count(c.due)}</em></span></span>`).join("")}
+      ${cuts.map(c => `<span class="drop tint" data-i="${id(c)}" title="${c.name}: corte ${shortDate(c.cut)}" style="left:${mid(c.cut)}%;--c:${c.f.accent};--lw:${cw.get(c)};--ln:${cn.get(c)}"><span><span class="ring"></span><em class="num">${count(c.cut)}</em></span></span>`).join("")}
+      ${weekLabels(span, start)}
+    </div>
+  </div>`;
+}
+
+/* Opción 2: escalera */
+function ladder(cards) {
+  const span = windowOf(cards), x = d => (d / span) * 100, k = span / 30;
+  const barFill = c => (c.f === F.gold ? "linear-gradient(90deg,#b8861b,#ebd282)" : c.f.bg.replace("135deg", "90deg"));
+
+  const lane = c => {
+    const pay = hasPay(c), cut = c.cut != null;
+    const gap = pay && cut ? c.cut - c.due : null; // días del pago al corte
+    const near = 4 * k;
+    // El texto del pago va dentro de la barra si cabe y el corte no lo tapa; si no, a su derecha.
+    const inside = pay && c.due >= 5 * k && !(gap != null && gap <= 1 && gap > -near);
+    const past = gap != null && !inside && gap >= -1 && gap < near;
+    let side = "right";
+    if (gap != null && gap > 0 && gap < near && !inside) side = "bare";
+    if (gap != null && gap <= 0 && -gap < 8 * k) side = c.cut >= 5 * k ? "left" : "bare";
+    if (gap === 1 && !inside) side = "bare";
+
+    const bar = !pay ? "" : `<span class="fill" style="width:${x(c.due)}%;background:${barFill(c)};color:${c.f.ink}">${inside ? `<em class="num">${count(c.due)}</em>` : ""}</span>`;
+    const outside = !pay || inside ? "" : `<em class="num out ${tone(c)} ${past ? "past" : ""}" style="left:max(6px,${x(past ? Math.max(c.due, c.cut) : c.due)}%)">${count(c.due)}</em>`;
+    const mark = !cut ? "" : `<span class="cutp tint ${side}" title="${c.name}: corte ${shortDate(c.cut)}" style="left:max(8px,${x(c.cut)}%);--c:${c.f.accent}"><span class="ring"></span>${side === "bare" ? "" : `<em class="num">${count(c.cut)}</em>`}</span>`;
+    return `<div class="lane" data-i="${cards.indexOf(c)}">${swatch(c)}<div class="track" style="--week:${x(7)}%">${bar}${outside}${mark}</div></div>`;
+  };
+
+  return `<div class="fig f2" aria-hidden="true">
+    <div class="lg"><span><i class="g-bar"></i>Días para el pago</span><span><i class="g-cut"></i>Días para el corte</span></div>
+    ${cards.filter(c => hasPay(c) || c.cut != null).map(lane).join("")}
+    <div class="scale">${weekLabels(span, x)}</div>
+  </div>`;
+}
+
+const FIGURES = { 1: ruler, 2: ladder };
+
+const MODES = {
+  min: {
+    label: "Mínimo", get: c => c.min, show: approx,
+    note: cards => {
+      const n = cards.filter(c => pending(c) && c.min > 0).length;
+      return n ? `Mínimos pendientes de ${plural(n, "tarjeta", "tarjetas")}` : "No tienes mínimos pendientes";
+    },
+  },
+  cash: {
+    label: "Contado", get: c => c.cash ?? c.debt, show: money,
+    note: cards => cards.some(c => c.cash == null && c.debt > 0)
+      ? "Pago de contado, o saldo si falta ese dato"
+      : "Para pagar todas de contado",
+  },
+  int: { label: "Interés", get: c => c.int ?? 0, show: approx, note: () => "Estimado si financias tus saldos" },
+};
+
+function amount(c, mode) {
+  if (c.debt === 0) return `<span class="ok">Al día</span>`;
+  if (mode === "min") return c.covered ? `<span class="ok">Cubierto</span>` : approx(c.min);
+  if (mode === "cash") {
+    const extra = c.cash == null ? "saldo" : c.inst ? `${money(c.inst)} plazos` : "";
+    return money(c.cash ?? c.debt) + (extra ? `<small>${extra}</small>` : "");
+  }
+  return c.int == null ? "<small>Sin tasa</small>" : `${approx(c.int)}<small>${c.apr}% anual</small>`;
+}
+
+function render(host, mode) {
+  const cards = [...DATA[dataset]].sort(byDue);
+  const M = MODES[mode];
+  const day = d => (d == null ? "—" : d === 0 ? "Hoy" : shortDate(d));
+  const pay = c => (c.debt === 0 ? "—" : tone(c) ? `<span class="pill ${tone(c)}">${day(c.due)}</span>` : day(c.due));
+  const dates = c => c.due == null && c.cut == null
+    ? `<td class="d" colspan="2"><span class="cfg">Configurar fechas</span></td>`
+    : `<td class="d p num">${pay(c)}</td><td class="d num">${day(c.cut)}</td>`;
+
+  host.innerHTML = `${sectionHeader}<div class="card">
+    <div class="top">
+      <div aria-live="polite"><p class="v num">${M.show(sum(cards, M.get))}</p><p class="s">${M.note(cards)}</p></div>
+      <div class="seg" role="group" aria-label="Monto que se muestra">${Object.entries(MODES)
+        .map(([k, v]) => `<button type="button" data-mode="${k}" aria-pressed="${k === mode}">${v.label}</button>`).join("")}</div>
+    </div>
+    ${cards.some(c => c.due != null || c.cut != null) ? FIGURES[host.dataset.fig](cards) : ""}
+    <table>
+      <thead><tr>
+        <th scope="col">Tarjeta</th>
+        <th scope="col"><span class="g"><i class="${host.dataset.fig === "2" ? "g-bar" : "g-pay"}"></i>Pago</span></th>
+        <th scope="col"><span class="g"><i class="g-cut"></i>Corte</span></th>
+        <th scope="col">${M.label}</th>
+      </tr></thead>
+      <tbody>${cards.map((c, i) => `<tr data-i="${i}">
+        <td><a class="nm" href="#tarjeta">${swatch(c)}<span>${c.name}</span></a></td>${dates(c)}
+        <td class="m num">${amount(c, mode)}</td></tr>`).join("")}</tbody>
+    </table>
+  </div>`;
+
+  host.querySelectorAll("[data-mode]").forEach(b => {
+    b.onclick = () => {
+      render(host, b.dataset.mode);
+      host.querySelector(`[data-mode="${b.dataset.mode}"]`).focus({ preventScroll: true });
+    };
+  });
+
+  // Al pasar por una fila o enfocarla, el calendario resalta su pago y su corte.
+  const cal = host.querySelector(".fig");
+  const focus = i => {
+    if (!cal) return;
+    const marks = [...cal.querySelectorAll("[data-i]")];
+    marks.forEach(m => m.classList.toggle("on", m.dataset.i === i));
+    cal.classList.toggle("focus", marks.some(m => m.dataset.i === i));
+  };
+  host.querySelectorAll("tbody tr").forEach(tr => {
+    tr.onmouseenter = () => focus(tr.dataset.i);
+    tr.onmouseleave = () => focus(null);
+    tr.addEventListener("focusin", () => focus(tr.dataset.i));
+    tr.addEventListener("focusout", () => focus(null));
+  });
+}
+
+bootDemo(() => document.querySelectorAll(".sec").forEach(host => render(host, "min")));
+</script>
+</body>
+</html>

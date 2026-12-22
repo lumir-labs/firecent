@@ -26,6 +26,12 @@ import type { AccountType } from "@/components/finance";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
+import {
+  ItemListWidget,
+  MonthOverviewWidget,
+  RecordListWidget,
+  RecordSavedWidget,
+} from "./record-widgets";
 
 const MINOR_UNIT = 100;
 
@@ -54,6 +60,7 @@ export type AssistantUiBlocksProps = {
   onUndoProposal: (proposalId: string) => void;
   onTriggerUpload: () => void;
   onSendPrompt: (prompt: string) => void;
+  onOpenRecord: (recordId: number) => void;
 };
 
 export function AssistantUiBlocks({
@@ -69,6 +76,7 @@ export function AssistantUiBlocks({
   onUndoProposal,
   onTriggerUpload,
   onSendPrompt,
+  onOpenRecord,
 }: AssistantUiBlocksProps) {
   const t = useTranslations("Assistant");
   const tFin = useTranslations("Finance");
@@ -76,8 +84,20 @@ export function AssistantUiBlocks({
   if (!blocks || blocks.length === 0) return null;
 
   return (
-    <div className="mt-3 space-y-3">
+    <div className="space-y-3">
       {blocks.map((block, idx) => {
+        if (block.type === "record_list") {
+          return <RecordListWidget key={idx} block={block} onOpen={onOpenRecord} />;
+        }
+        if (block.type === "record_saved") {
+          return <RecordSavedWidget key={idx} block={block} onOpen={onOpenRecord} />;
+        }
+        if (block.type === "month_overview") {
+          return <MonthOverviewWidget key={idx} block={block} />;
+        }
+        if (block.type === "item_list") {
+          return <ItemListWidget key={idx} block={block} />;
+        }
         if (block.type === "account_picker") {
           const state = proposalStates[block.proposalId];
           const resolved =
@@ -222,7 +242,7 @@ export function AssistantUiBlocks({
                   ? "border-positive/30 bg-positive/6"
                   : isSuperseded
                     ? "border-border bg-muted/35 opacity-70"
-                    : "border-assistant-border bg-assistant",
+                    : "bg-card shadow-xs",
               )}
             >
               {/* Header */}
@@ -521,7 +541,7 @@ export function AssistantUiBlocks({
           return (
             <div
               key={`tmatch-${block.proposalId}-${idx}`}
-              className="rounded-2xl border border-primary/25 bg-primary/5 p-3.5"
+              className="rounded-2xl border bg-card p-4 shadow-xs"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 text-[12px] font-semibold text-primary-text">
@@ -578,7 +598,7 @@ export function AssistantUiBlocks({
           return (
             <div
               key={`tbl-${idx}`}
-              className="overflow-hidden rounded-2xl border bg-card"
+              className="overflow-hidden rounded-2xl border bg-card shadow-xs"
             >
               <div className="flex items-center justify-between gap-2 border-b px-3.5 py-2.5">
                 <div>

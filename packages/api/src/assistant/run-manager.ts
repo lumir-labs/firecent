@@ -18,7 +18,7 @@ export type AssistantStreamEvent =
       uiBlocks: AssistantUiBlock[];
       tokenUsage: TokenUsageSummary;
     }
-  | { type: "error"; message: string }
+  | { type: "error"; message: string; cancelled?: boolean }
   | { type: "already_done"; threadId: string };
 
 export type ActiveAssistantRun = {

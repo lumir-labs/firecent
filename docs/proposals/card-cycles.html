@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ciclo de tarjetas: dos propuestas</title>
+<style>
+@font-face {
+  font-family: "InterFC";
+  src: url("../prototype/assets/fonts/InterVariable.ttf") format("truetype");
+  font-weight: 100 900;
+}
+
+/* Tokens: los mismos de docs/prototype/src/tokens.proposed.css */
+:root {
+  --bg: #f4f6fa; --card: #ffffff; --ink: #0f172a; --soft: #566275;
+  --line: #e2e8f0; --muted: #eef1f6; --primary-text: #5046e0;
+  --positive: #047857; --danger: #dc2626; --danger-bg: #fdecec;
+  --c-uno: #1556c5; --c-farma: #d91f30; --c-selectos: #3d8534; --c-gold: #c4952a; --c-credi: #14275f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1220; --card: #11192a; --ink: #f4f6fa; --soft: #94a3b8;
+    --line: #243049; --muted: #1b2538; --primary-text: #a99bff;
+    --positive: #34d399; --danger: #f87171; --danger-bg: #3a1c24;
+    --c-credi: #5a72c9;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1220; --card: #11192a; --ink: #f4f6fa; --soft: #94a3b8;
+  --line: #243049; --muted: #1b2538; --primary-text: #a99bff;
+  --positive: #34d399; --danger: #f87171; --danger-bg: #3a1c24;
+  --c-credi: #5a72c9;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 32px 16px 64px; background: var(--bg); color: var(--ink);
+  font: 400 14px/1.45 "InterFC", Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; font-optical-sizing: auto;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+a { color: var(--primary-text); font-weight: 600; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+main { max-width: 826px; margin: 0 auto; display: grid; gap: 56px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.top h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+.theme { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 7px 12px; font-size: 13px; }
+
+.proposal > h2 { font-size: 15px; margin: 0 0 2px; }
+.proposal > p { margin: 0 0 14px; color: var(--soft); max-width: 68ch; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.cents { font-size: .68em; color: var(--soft); font-weight: 500; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+
+/* ───────── A · Agenda de pagos ───────── */
+.a-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.a-total { font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; }
+.a-total small { font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--soft); margin-left: 6px; }
+.a-caption { margin: 1px 0 0; font-size: 12px; color: var(--soft); }
+.seg { display: flex; flex: none; background: var(--muted); border-radius: 10px; padding: 2px; }
+.seg button { padding: 5px 11px; border-radius: 8px; font-weight: 550; font-size: 12px; color: var(--soft); }
+.seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(15 23 42 / .14); }
+
+/* línea de tiempo: una sola escala para todas las filas */
+.axis, .row > button { display: grid; grid-template-columns: 34px 172px 1fr 84px 8px; column-gap: 12px; padding-inline: 16px; }
+.axis { align-items: center; padding-block: 6px 8px; border-top: 1px solid var(--line); font-size: 11px; color: var(--soft); }
+.legend { grid-column: 1 / 3; display: flex; gap: 14px; }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend .k-bar { width: 16px; height: 9px; border-radius: 3px; background: var(--soft); }
+.legend .ring { border: 2.5px solid var(--soft); }
+.scale { grid-column: 3; position: relative; height: 15px; }
+.scale i { position: absolute; font-style: normal; white-space: nowrap; translate: -50% 0; }
+.scale i:first-child { translate: none; }
+.row + .row { border-top: 1px solid var(--line); }
+.row > button { width: 100%; grid-template-areas: "date name tl amt chev"; align-items: center; min-height: 48px; padding-block: 5px; text-align: left; }
+.row > button:hover { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.date { grid-area: date; height: 38px; border-radius: 9px; background: var(--muted); display: grid; place-content: center; text-align: center; line-height: 1.05; }
+.date b { font-size: 15px; font-weight: 650; }
+.date span { font-size: 10px; color: var(--soft); }
+.urgent .date { background: var(--danger-bg); }
+.urgent .date b, .urgent .date span { color: var(--danger); }
+.name { grid-area: name; min-width: 0; display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13.5px; }
+.name span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.name .swatch { width: 8px; height: 8px; border-radius: 2px; }
+
+/* la pista se corta cada 7 días de una ventana de 30 */
+.timeline { grid-area: tl; display: block; position: relative; height: 24px; border-radius: 6px;
+  background: repeating-linear-gradient(to right, var(--muted) 0 calc(23.333% - 2px), var(--card) calc(23.333% - 2px) 23.333%); }
+.bar { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; border-radius: 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 82%, white), var(--c) 55%, color-mix(in srgb, var(--c) 86%, black));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 65%, white); color: #fff; font-size: 11.5px; font-weight: 700; }
+.bar.light { background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 55%, white)); color: #1d1503; }
+.outside { position: absolute; top: 0; line-height: 24px; padding-left: 7px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
+.urgent .outside { color: var(--danger); }
+.cut { position: absolute; top: 3px; height: 18px; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 3px; border-radius: 99px;
+  background: var(--card); box-shadow: 0 0 0 1px var(--line); font-size: 11px; font-weight: 550; color: var(--soft); white-space: nowrap; }
+.ring { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--c) 75%, var(--ink)); }
+
+.amount { grid-area: amt; font-size: 14.5px; font-weight: 600; text-align: right; white-space: nowrap; }
+.amount.ok { font-size: 12.5px; color: var(--positive); }
+.chev { grid-area: chev; width: 6px; height: 6px; border: solid var(--soft); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .18s; }
+.row > button[aria-expanded="true"] .chev { transform: rotate(225deg); }
+
+.detail { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin: 0; padding: 8px 16px 10px 62px; background: color-mix(in srgb, var(--muted) 55%, transparent); font-size: 12px; }
+.detail dl { display: contents; }
+.detail dl div { display: flex; gap: 6px; }
+.detail dt { color: var(--soft); }
+.detail dd { margin: 0; font-weight: 600; }
+.detail a { margin-left: auto; }
+
+@media (max-width: 600px) {
+  .axis, .row > button { grid-template-columns: 32px 1fr auto; column-gap: 10px; padding-inline: 12px; }
+  .scale { grid-column: 2 / -1; grid-row: 1; }
+  .legend { grid-column: 1 / -1; grid-row: 2; margin-top: 4px; }
+  .row > button { grid-template-areas: "date name amt" "date tl tl"; row-gap: 5px; padding-block: 8px; }
+  .chev { display: none; }
+  .a-head { padding-inline: 12px; }
+  .a-total small { display: block; margin: 0; }
+  .detail { display: grid; grid-template-columns: 1fr 1fr; padding-inline: 12px; }
+  .detail a { margin: 0; grid-column: 1 / -1; }
+}
+
+/* ───────── B · Calendario ───────── */
+.b { display: grid; grid-template-columns: 1.15fr 1fr; }
+.cal { padding: 22px 22px 18px; }
+.cal-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 14px; }
+.cal-title h3 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+.cal-title span { font-size: 12.5px; color: var(--soft); }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 14px; justify-items: center; }
+.dow { font-size: 11.5px; color: var(--soft); }
+.day { width: 40px; height: 40px; border-radius: 12px; display: grid; place-content: center; position: relative; font-size: 13.5px; }
+.day.past { color: var(--soft); opacity: .45; }
+.day.today::after { content: "hoy"; position: absolute; bottom: -12px; left: 50%; translate: -50% 0; font-size: 10px; font-weight: 700; color: var(--ink); line-height: 11px; }
+button.day { font-weight: 650; }
+button.day.pay { background: var(--c); color: #fff; }
+button.day.pay.light { color: #1d1503; }
+button.day.cut { box-shadow: inset 0 0 0 2px var(--c); }
+button.day.sel { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* un mismo día con pago y corte: relleno = pago, punto = corte */
+.extra { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--card); border: 3px solid var(--c2); }
+.key { display: flex; gap: 18px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--soft); }
+.key span { display: flex; align-items: center; gap: 7px; }
+.key i { width: 13px; height: 13px; border-radius: 4px; }
+.key .k-pay { background: var(--soft); }
+.key .k-cut { box-shadow: inset 0 0 0 2px var(--soft); }
+
+.focus { border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+.picker { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line); }
+.picker button { min-width: 0; padding: 12px 2px 9px; display: grid; justify-items: center; gap: 6px; position: relative; font-size: 11px; color: var(--soft); }
+.picker i { width: 28px; height: 18px; border-radius: 4px; background: var(--c); }
+.picker button:hover { background: var(--muted); }
+.picker button[aria-pressed="true"] { color: var(--ink); font-weight: 650; }
+.picker button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 10px -1px; height: 2px; background: var(--ink); }
+.card-info { padding: 18px 22px 20px; flex: 1; display: flex; flex-direction: column; }
+.card-info h4 { margin: 0; font-size: 16px; }
+.card-info .due { margin: 2px 0 20px; color: var(--soft); }
+.card-info .due.urgent { color: var(--danger); font-weight: 550; }
+.big { font-size: 38px; font-weight: 650; letter-spacing: -.025em; line-height: 1.05; }
+.big-label { color: var(--soft); margin-top: 4px; }
+.lines { margin: 20px 0 16px; }
+.lines div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.lines dt { color: var(--soft); }
+.lines dd { margin: 0; font-weight: 600; text-align: right; }
+.lines .ok { color: var(--positive); }
+.card-info a { margin-top: auto; }
+
+@media (max-width: 680px) {
+  .b { grid-template-columns: 1fr; }
+  .focus { border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 520px) {
+  .cal, .card-info { padding-inline: 16px; }
+  .day { width: 36px; height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Ciclo de tarjetas: dos propuestas</h1>
+    <button class="theme" id="theme" type="button">Cambiar tema</button>
+  </div>
+
+  <section class="proposal">
+    <h2>A. Agenda de pagos</h2>
+    <p>Responde “¿qué pago primero y cuánto?”. Una línea por tarjeta, ordenada por fecha de pago. Elige entre mínimo y contado; toca una fila para ver el resto.</p>
+    <div class="panel">
+      <div class="a-head">
+        <div aria-live="polite">
+          <div class="a-total" id="a-total"></div>
+          <p class="a-caption" id="a-caption"></p>
+        </div>
+        <div class="seg" role="group" aria-label="Qué monto mostrar">
+          <button type="button" data-mode="min" aria-pressed="true">Mínimo</button>
+          <button type="button" data-mode="cash" aria-pressed="false">Contado</button>
+        </div>
+      </div>
+      <div id="a-list"></div>
+      <div class="axis" aria-hidden="true">
+        <div class="legend"><span><i class="k-bar"></i>Pago</span><span><i class="ring"></i>Corte</span></div>
+        <div class="scale"><i style="left:0">Hoy</i><i style="left:23.333%">1 sem</i><i style="left:46.667%">2 sem</i><i style="left:70%">3 sem</i><i style="left:93.333%">4 sem</i></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="proposal">
+    <h2>B. Calendario de cuatro semanas</h2>
+    <p>Responde “¿cómo viene mi mes?”. Un solo calendario reemplaza las cinco barras y muestra el detalle de una tarjeta a la vez.</p>
+    <div class="panel b">
+      <div class="cal">
+        <div class="cal-title"><h3>Diciembre</h3><span>Mínimos por pagar: ~$129.04</span></div>
+        <div class="grid" id="grid"></div>
+        <div class="key"><span><i class="k-pay"></i>Día de pago</span><span><i class="k-cut"></i>Día de corte</span></div>
+      </div>
+      <div class="focus">
+        <div class="picker" id="picker" role="group" aria-label="Tarjeta"></div>
+        <div class="card-info" id="info" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// Datos de la captura (hoy = martes 1 de diciembre de 2026). Ordenados por fecha de pago.
+const cards = [
+  { id: "farma",    name: "FarmaValue Davivienda", cash: 2048.01, min: 66.01, int: 83.20, apr: "47%",   pay: 3,  cut: 8 },
+  { id: "selectos", name: "Selectos Agrícola",     cash: 506.33,  min: 25.04, int: 16.60, apr: "39.9%", pay: 4,  cut: 9 },
+  { id: "gold",     name: "Gold Agrícola",         cash: 1898.65, min: null,  int: 44.46, apr: "27.9%", pay: 17, cut: 21, light: true },
+  { id: "credi",    name: "Credisiman",            cash: 683.74,  min: 17.97, int: 27.72, apr: "45%",   pay: 21, cut: 24, bar: "#14247a" },
+  { id: "uno",      name: "UNO Cuscatlan",         cash: 346.54,  min: 20.02, int: 14.24, apr: "50%",   pay: 26, cut: 1 },
+];
+const TODAY = 1;
+const WEEKDAYS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
+const WEEKDAYS_LONG = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+const dow = (d) => d % 7; // índice (lunes = 0) para diciembre 2026
+const color = (c) => `--c: var(--c-${c.id})`;
+const fmt = (n) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n, approx) => {
+  const [i, d] = fmt(n).split(".");
+  return `${approx ? "~" : ""}${i}<span class="cents">.${d}</span>`;
+};
+const inDays = (d) => { const n = d - TODAY; return n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`; };
+const sum = (list, key) => list.reduce((t, c) => t + (c[key] ?? 0), 0);
+
+/* A */
+let mode = "min";
+let open = null;
+const WINDOW = 30; // días que representa el ancho de la barra
+const pos = (d) => Math.max(0, Math.min(100, ((d - TODAY) / WINDOW) * 100));
+const short = (d) => (d === TODAY ? "Hoy" : `${d - TODAY}d`);
+const timeline = (c) => {
+  const width = Math.max(2.5, pos(c.pay));
+  const inside = width >= 22; // si la barra es muy corta, el número va afuera
+  return `
+    <span class="timeline" style="${color(c)}" role="img" aria-label="Pago ${inDays(c.pay)}, corte ${inDays(c.cut)}">
+      <span class="bar ${c.light ? "light" : ""}" style="width:${width}%${c.bar ? `; --c: ${c.bar}` : ""}">${inside ? short(c.pay) : ""}</span>
+      ${inside ? "" : `<span class="outside" style="left:${width}%">${short(c.pay)}</span>`}
+      <span class="cut" style="left: clamp(3px, calc(${pos(c.cut)}% - 9px), calc(100% - 46px))"><i class="ring"></i>${short(c.cut)}</span>
+    </span>`;
+};
+
+function renderA() {
+  const isMin = mode === "min";
+  document.getElementById("a-total").innerHTML =
+    `${money(sum(cards, mode), isMin)}<small>${isMin ? "en mínimos" : "de contado"}</small>`;
+  document.getElementById("a-caption").textContent = isMin
+    ? `Interés si financias: ~${fmt(sum(cards, "int"))}`
+    : `Evitas ~${fmt(sum(cards, "int"))} de interés`;
+
+  document.getElementById("a-list").innerHTML = cards.map((c) => {
+    const expanded = open === c.id;
+    const covered = isMin && c.min === null;
+    return `
+    <div class="row ${c.pay - TODAY <= 3 ? "urgent" : ""}">
+      <button type="button" data-row="${c.id}" aria-expanded="${expanded}">
+        <span class="date"><b>${c.pay}</b><span>${WEEKDAYS[dow(c.pay)]}</span></span>
+        <span class="name"><i class="swatch" style="${color(c)}"></i><span>${c.name}</span></span>
+        ${timeline(c)}
+        <span class="amount ${covered ? "ok" : ""}" ${covered ? 'title="Mínimo cubierto"' : ""}>${covered ? "Cubierto" : money(c[mode], isMin)}</span>
+        <i class="chev" aria-hidden="true"></i>
+      </button>
+      ${expanded ? `
+      <div class="detail">
+        <dl>
+          <div><dt>Contado</dt><dd>${fmt(c.cash)}</dd></div>
+          <div><dt>Mínimo</dt><dd>${c.min === null ? "Cubierto" : "~" + fmt(c.min)}</dd></div>
+          <div><dt>Interés</dt><dd>~${fmt(c.int)}</dd></div>
+          <div><dt>Tasa</dt><dd>${c.apr}</dd></div>
+          <div><dt>Corte</dt><dd>${c.cut === TODAY ? "Hoy" : `${c.cut} dic`}</dd></div>
+        </dl>
+        <a href="#">Ver cuenta</a>
+      </div>` : ""}
+    </div>`;
+  }).join("");
+}
+
+document.querySelector(".seg").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mode]");
+  if (!b) return;
+  mode = b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  renderA();
+});
+document.getElementById("a-list").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-row]");
+  if (!b) return;
+  open = open === b.dataset.row ? null : b.dataset.row;
+  renderA();
+  document.querySelector(`[data-row="${b.dataset.row}"]`).focus();
+});
+
+/* B */
+let selected = "farma";
+
+function renderB() {
+  // 4 semanas: lunes 30 nov a domingo 27 dic
+  const days = [30, ...Array.from({ length: 27 }, (_, i) => i + 1)];
+  document.getElementById("grid").innerHTML =
+    WEEKDAYS.map((d) => `<span class="dow">${d}</span>`).join("") +
+    days.map((d, idx) => {
+      if (idx === 0) return `<span class="day past">30</span>`;
+      const pay = cards.find((c) => c.pay === d);
+      const cut = cards.find((c) => c.cut === d);
+      const today = d === TODAY ? "today" : "";
+      const main = pay || cut;
+      if (!main) return `<span class="day ${today}">${d}</span>`;
+      const here = [pay, cut].filter(Boolean);
+      const mine = here.find((c) => c.id === selected);
+      // si el día es compartido, un clic repetido alterna entre las dos tarjetas
+      const next = mine ? here.find((c) => c !== mine) || mine : main;
+      const label = [pay && `pago ${pay.name}`, cut && `corte ${cut.name}`].filter(Boolean).join(", ");
+      return `<button type="button" data-day="${d}" data-card="${next.id}" aria-label="${d} de diciembre: ${label}"
+        class="day ${pay ? "pay" : "cut"} ${pay?.light ? "light" : ""} ${mine ? "sel" : ""} ${today}"
+        style="${color(main)}${pay && cut ? `; --c2: var(--c-${cut.id})` : ""}">${d}${pay && cut ? '<i class="extra"></i>' : ""}</button>`;
+    }).join("");
+
+  document.getElementById("picker").innerHTML = cards.map((c) =>
+    `<button type="button" data-card="${c.id}" aria-pressed="${c.id === selected}" aria-label="${c.name}" title="${c.name}" style="${color(c)}"><i></i>${c.name.split(" ")[0]}</button>`
+  ).join("");
+
+  const c = cards.find((x) => x.id === selected);
+  document.getElementById("info").innerHTML = `
+    <h4>${c.name}</h4>
+    <p class="due ${c.pay - TODAY <= 3 ? "urgent" : ""}">Paga el ${WEEKDAYS_LONG[dow(c.pay)]} ${c.pay}, ${inDays(c.pay)}</p>
+    <div class="big">${money(c.cash)}</div>
+    <div class="big-label">de contado, sin intereses</div>
+    <dl class="lines">
+      <div><dt>Pago mínimo</dt><dd class="${c.min === null ? "ok" : ""}">${c.min === null ? "Cubierto" : "~" + fmt(c.min)}</dd></div>
+      <div><dt>Interés si financias (${c.apr})</dt><dd>~${fmt(c.int)}</dd></div>
+      <div><dt>Próximo corte</dt><dd>${c.cut === TODAY ? "Hoy" : `${WEEKDAYS[dow(c.cut)]} ${c.cut} dic`}</dd></div>
+    </dl>
+    <a href="#">Ver cuenta</a>`;
+}
+
+document.querySelector(".b").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-card]");
+  if (!b) return;
+  selected = b.dataset.card;
+  const { day } = b.dataset;
+  renderB();
+  document.querySelector(day ? `[data-day="${day}"]` : `#picker [data-card="${selected}"]`).focus();
+});
+
+document.getElementById("theme").addEventListener("click", () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme
+    ? root.dataset.theme === "dark"
+    : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+});
+
+renderA();
+renderB();
+</script>
+</body>
+</html>

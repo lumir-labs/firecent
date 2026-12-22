@@ -3,6 +3,7 @@ import z from "zod";
 import { db, type Prisma } from "@app/db";
 import { p } from "../permissions";
 import { protectedProcedure, requirePermission, router } from "../trpc";
+import { ASSISTANT_MODELS } from "../assistant/models";
 import {
   applyStatementProposalBatch,
   undoStatementProposalBatch,
@@ -92,6 +93,11 @@ const reconciledRowInputSchema = z.object({
 });
 
 export const assistantRouter = router({
+  /** Models for the selector; "auto" is implicit. */
+  models: protectedProcedure
+    .use(requirePermission(p.dashboard.basic))
+    .query(() => ASSISTANT_MODELS),
+
   /** Lists the current user's private threads in the active Space + sidebar stats. */
   listThreads: protectedProcedure
     .use(requirePermission(p.dashboard.basic))
