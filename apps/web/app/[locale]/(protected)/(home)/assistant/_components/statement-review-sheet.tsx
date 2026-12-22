@@ -27,6 +27,7 @@ import { Drawer as DrawerPrimitive } from "vaul";
 import { trpc } from "@app/api/client";
 import { AI_ASSISTANT_NAME } from "@app/lib";
 import {
+  computeBankRunningBalances,
   computeProposalRunningBalances,
   recomputeReconciliationSummary,
   type ReconciledRow,
@@ -45,6 +46,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { formatDay } from "../../recurring/_components/format";
@@ -192,6 +194,22 @@ export function StatementReviewSheet({
       ),
     [rows, query.data?.runningBalanceLedger, liveSummary],
   );
+
+  const [fromBank, setFromBank] = useState(false);
+  const closingMinor = liveSummary?.statementClosingBalanceMinor ?? null;
+  const bankBalances = useMemo(
+    () =>
+      fromBank && closingMinor != null
+        ? computeBankRunningBalances(rows, closingMinor)
+        : null,
+    [fromBank, closingMinor, rows],
+  );
+  const openingMinor =
+    bankBalances?.openingMinor ?? runningBalances.openingDbBalanceMinor;
+  // Off before the first row: an older gap, or rows the statement lacks.
+  const openingDiffMinor = bankBalances
+    ? bankBalances.openingMinor - runningBalances.openingDbBalanceMinor
+    : 0;
 
   const applyMutation = trpc.assistant.applyProposal.useMutation({
     onSuccess: async (res) => {
@@ -736,6 +754,20 @@ export function StatementReviewSheet({
               )}
             </div>
 
+            {closingMinor != null && (
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium text-foreground">
+                    {t("review.fromBank")}
+                  </span>
+                  <span className="block text-[12px] text-muted-foreground">
+                    {t(fromBank ? "review.fromBankOn" : "review.fromBankOff")}
+                  </span>
+                </span>
+                <Switch checked={fromBank} onCheckedChange={setFromBank} />
+              </label>
+            )}
+
             <datalist id="assistant-existing-payees">
               {payeesList.map((p) => (
                 <option key={p.id} value={p.name} />
@@ -863,14 +895,16 @@ export function StatementReviewSheet({
                       </span>
                       <ChevronRight className="size-3 shrink-0" />
                     </button>
-                    <span className="num shrink-0 font-semibold text-foreground">
-                      {formatMoneyText(
-                        locale,
-                        runningBalances.finalBalanceMinor / MINOR_UNIT,
-                        currency,
-                        { tone: "plain" },
-                      )}
-                    </span>
+                    {!bankBalances && (
+                      <span className="num shrink-0 font-semibold text-foreground">
+                        {formatMoneyText(
+                          locale,
+                          runningBalances.finalBalanceMinor / MINOR_UNIT,
+                          currency,
+                          { tone: "plain" },
+                        )}
+                      </span>
+                    )}
                   </div>
                 )}
 
@@ -898,7 +932,16 @@ export function StatementReviewSheet({
                       Math.sign(ot.amountMinor) === -Math.sign(row.amountMinor),
                   );
 
-                  const rowBalance = runningBalances.byUid[row.uid] ?? null;
+                  const firecentBalance =
+                    runningBalances.byUid[row.uid] ?? null;
+                  const bankMinor = bankBalances?.byUid[row.uid];
+                  const rowBalance =
+                    firecentBalance && bankMinor != null
+                      ? {
+                          ...firecentBalance,
+                          projectedBalanceAfterMinor: bankMinor,
+                        }
+                      : firecentBalance;
                   const stmtBalDiffMinor =
                     rowBalance && rowBalance.statementBalanceAfterMinor != null
                       ? rowBalance.projectedBalanceAfterMinor -
@@ -909,7 +952,11 @@ export function StatementReviewSheet({
 
                   const runningBalanceTitle = rowBalance
                     ? [
-                        t("review.runningBalanceLabel"),
+                        t(
+                          bankBalances
+                            ? "review.bankBalanceLabel"
+                            : "review.runningBalanceLabel",
+                        ),
                         rowBalance.statementBalanceAfterMinor != null
                           ? t("review.statementBalanceLabel", {
                               balance: formatMoneyText(
@@ -1423,18 +1470,49 @@ export function StatementReviewSheet({
                   <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/35 px-3.5 py-2.5 text-[12px]">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground">
                       <span className="font-medium">
-                        {t("review.openingBalanceRow", {
-                          date:
-                            query.data?.runningBalanceLedger?.periodStartDate ??
-                            rows[rows.length - 1]!.date,
-                        })}
+                        {t(
+                          bankBalances
+                            ? "review.openingBankRow"
+                            : "review.openingBalanceRow",
+                          {
+                            date: formatDay(
+                              locale,
+                              query.data?.runningBalanceLedger
+                                ?.periodStartDate ??
+                                rows[rows.length - 1]!.date,
+                            ),
+                          },
+                        )}
                       </span>
+                      {bankBalances && (
+                        <span
+                          className={cn(
+                            "num w-full",
+                            openingDiffMinor !== 0
+                              ? "font-medium text-warning"
+                              : "text-positive",
+                          )}
+                        >
+                          {openingDiffMinor !== 0
+                            ? t("review.openingBankDiff", {
+                                balance: formatMoneyText(
+                                  locale,
+                                  runningBalances.openingDbBalanceMinor /
+                                    MINOR_UNIT,
+                                  currency,
+                                  { tone: "plain" },
+                                ),
+                                diff: `${openingDiffMinor > 0 ? "+" : ""}${formatMoneyText(locale, openingDiffMinor / MINOR_UNIT, currency, { tone: "plain" })}`,
+                              })
+                            : t("review.openingBankSame")}
+                        </span>
+                      )}
                       {liveSummary.statementOpeningBalanceMinor != null && (
                         <span
                           className={cn(
                             "num text-[11px]",
                             liveSummary.statementOpeningBalanceMinor !==
-                              runningBalances.openingDbBalanceMinor
+                              openingMinor
                               ? "font-medium text-warning"
                               : "text-positive",
                           )}
@@ -1455,7 +1533,7 @@ export function StatementReviewSheet({
                     <span className="num font-semibold text-foreground">
                       {formatMoneyText(
                         locale,
-                        runningBalances.openingDbBalanceMinor / MINOR_UNIT,
+                        openingMinor / MINOR_UNIT,
                         currency,
                         { tone: "plain" },
                       )}

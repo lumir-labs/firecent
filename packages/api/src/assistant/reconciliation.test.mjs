@@ -13,6 +13,7 @@ import {
   toFirecentSignedBalanceMinor,
 } from "./reconciliation.ts";
 import {
+  computeBankRunningBalances,
   computeProposalRunningBalances,
   findGapCause,
   recomputeReconciliationSummary,
@@ -53,6 +54,21 @@ describe("Available balance", () => {
     assert.equal(applyAvailableBalance(extract(), noLimit).closingBalance, null);
     const bank = { type: "SAVINGS_ACCOUNT", creditLimit: null };
     assert.equal(applyAvailableBalance(extract(), bank).closingBalance, 372.77);
+  });
+});
+
+describe("Balance from the bank", () => {
+  test("goes down from the closing balance through every row", () => {
+    const rows = [
+      { uid: "new", amountMinor: 35000, selected: true },
+      { uid: "dup", amountMinor: -790, selected: false },
+      { uid: "old", amountMinor: -24, selected: true },
+    ];
+    assert.deepEqual(computeBankRunningBalances(rows, -37723), {
+      byUid: { new: -37723, dup: -72723, old: -71933 },
+      openingMinor: -71909,
+    });
+    assert.deepEqual(computeBankRunningBalances([], -5), { byUid: {}, openingMinor: -5 });
   });
 });
 

@@ -458,6 +458,24 @@ export type TokenUsageSummary = {
  * Pure helper shared between server and client so toggling rows or editing amounts
  * in the Review Drawer recomputes projected balance & discrepancy instantaneously.
  */
+/**
+ * Balance after each row as the bank sees it: starts at the closing balance and
+ * walks down `rows` (newest first). Every statement row counts, ticked or not,
+ * because for the bank they all happened; records only in Firecent do not.
+ */
+export function computeBankRunningBalances(
+  rows: Pick<ReconciledRow, "uid" | "amountMinor">[],
+  closingBalanceMinor: number,
+): { byUid: Record<string, number>; openingMinor: number } {
+  const byUid: Record<string, number> = {};
+  let balance = closingBalanceMinor;
+  for (const row of rows) {
+    byUid[row.uid] = balance;
+    balance -= row.amountMinor;
+  }
+  return { byUid, openingMinor: balance };
+}
+
 export function findGapCause(
   rows: ReconciledRow[],
   discrepancyMinor: number | null,
