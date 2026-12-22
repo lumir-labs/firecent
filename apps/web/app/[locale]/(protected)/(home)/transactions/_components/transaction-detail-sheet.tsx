@@ -21,6 +21,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { firecentToast } from "@/components/ui/sonner";
 import { useShell } from "../../_components/shell/shell-context";
 
+function formatStamp(locale: string, iso: string) {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(iso));
+}
+
 export function TransactionDetailSheet({
   recordId,
   onClose,
@@ -271,6 +278,16 @@ export function TransactionDetailSheet({
               </div>
             )}
           </div>
+
+          <p className="px-1 text-[12px] text-muted-foreground">
+            {t("stamp.created", { date: formatStamp(locale, r.createdAt) })}
+            {r.editedAt && (
+              <>
+                <br />
+                {t("stamp.updated", { date: formatStamp(locale, r.editedAt) })}
+              </>
+            )}
+          </p>
 
           <div className="flex flex-col gap-2 pt-2">
             <Button

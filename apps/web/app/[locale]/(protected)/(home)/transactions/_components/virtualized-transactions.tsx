@@ -57,10 +57,27 @@ export type TransactionItem = {
     currency: string;
   } | null;
   balance: number | null;
+  createdAt: string;
+  updatedAt: string;
 };
+
+type DateField = "record" | "created" | "updated";
+
+/** Local day and time a record was created or last edited. */
+function stampOf(tx: TransactionItem, field: DateField) {
+  if (field === "record") return null;
+  const at = new Date(field === "created" ? tx.createdAt : tx.updatedAt);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return {
+    day: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`,
+    time: `${two(at.getHours())}:${two(at.getMinutes())}`,
+  };
+}
 
 type VirtualizedTransactionsProps = {
   rows: TransactionItem[];
+  /** Date the list is sorted and grouped by. */
+  dateField?: DateField;
   total: number | null;
   byDay?: Record<string, number>;
   summaryCurrency?: string;
@@ -93,13 +110,16 @@ type MobileEntry =
       lastInGroup: boolean;
     };
 
-function buildMobileEntries(rows: TransactionItem[]): MobileEntry[] {
+function buildMobileEntries(
+  rows: TransactionItem[],
+  dateField: DateField,
+): MobileEntry[] {
   const entries: MobileEntry[] = [];
   let currentDay: string | null = null;
 
   for (let i = 0; i < rows.length; i++) {
     const tx = rows[i]!;
-    const dayKey = tx.date ?? "undated";
+    const dayKey = stampOf(tx, dateField)?.day ?? tx.date ?? "undated";
     const isNewDay = dayKey !== currentDay;
 
     if (isNewDay) {
@@ -144,6 +164,7 @@ export function VirtualizedTransactions(props: VirtualizedTransactionsProps) {
 
 function DesktopVirtualizedTable({
   rows,
+  dateField = "record",
   total,
   selectedIds,
   onToggleSelect,
@@ -280,6 +301,7 @@ function DesktopVirtualizedTable({
                 ? r.note
                 : null;
             const isSelected = selectedSet.has(r.id);
+            const stamp = stampOf(r, dateField);
 
             return (
               <div
@@ -322,6 +344,17 @@ function DesktopVirtualizedTable({
                   className="num whitespace-nowrap text-[13px] text-muted-foreground"
                 >
                   {r.date ?? "—"}
+                  {stamp && dateField !== "record" && (
+                    <span
+                      title={t(`stamp.${dateField}`, {
+                        date: `${stamp.day} ${stamp.time}`,
+                      })}
+                      className="mt-0.5 block text-[11px] leading-tight text-primary-text"
+                    >
+                      {dateField === "created" ? "+" : "✎"}{" "}
+                      {stamp.day.slice(5)} {stamp.time}
+                    </span>
+                  )}
                 </div>
 
                 <div role="cell" className="min-w-0">
@@ -415,6 +448,7 @@ function DesktopVirtualizedTable({
 
 function MobileVirtualizedList({
   rows,
+  dateField = "record",
   total,
   byDay,
   summaryCurrency = "USD",
@@ -431,7 +465,7 @@ function MobileVirtualizedList({
   const [scrollMargin, setScrollMargin] = useState(0);
   const [todayIso] = useState(() => todayIsoStr());
 
-  const entries = useMemo(() => buildMobileEntries(rows), [rows]);
+  const entries = useMemo(() => buildMobileEntries(rows, dateField), [rows, dateField]);
 
   useLayoutEffect(() => {
     const node = listRef.current;
@@ -528,6 +562,9 @@ function MobileVirtualizedList({
                     return (
                       <TransactionRow
                         title={title}
+                        date={
+                          dateField !== "record" ? (r.date ?? undefined) : undefined
+                        }
                         category={
                           r.category && catName
                             ? {

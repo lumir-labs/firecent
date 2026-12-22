@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
 import { db, type Prisma } from "@app/db";
+import { localDayOf, localDayStart } from "../lib/local-day";
 import { p } from "../permissions";
 import { protectedProcedure, requirePermission, router } from "../trpc";
 
@@ -10,6 +11,10 @@ const MINOR_UNIT = 100;
 const natureEnum = z.enum(["DEBO", "NECESITO", "QUIERO"]);
 
 const filterInput = z.object({
+  /** Which date the period applies to. "updated" lists only edited records. */
+  dateField: z.enum(["record", "created", "updated"]).default("record"),
+  /** IANA zone, to cut created/updated days at the user's midnight. */
+  timeZone: z.string().max(64).nullish(),
   search: z.string().trim().max(120).nullish(),
   /** "YYYY-MM" */
   month: z
@@ -48,6 +53,14 @@ const listOrder = [
   { recordTime: { sort: "desc", nulls: "last" } },
   { id: "desc" },
 ] as const;
+
+function orderFor(
+  field: z.infer<typeof filterInput>["dateField"],
+): Prisma.RecordOrderByWithRelationInput[] {
+  if (field === "created") return [{ createdAt: "desc" }, { id: "desc" }];
+  if (field === "updated") return [{ updatedAt: "desc" }, { id: "desc" }];
+  return [...listOrder];
+}
 
 const createInput = z
   .object({
@@ -112,6 +125,9 @@ const recordSelect = {
   recordDate: true,
   recordTime: true,
   createdBy: true,
+  createdAt: true,
+  updatedAt: true,
+  updatedBy: true,
   payee: { select: { id: true, name: true } },
   category: {
     select: {
@@ -199,7 +215,26 @@ async function buildWhere(
     });
   }
 
-  if (input.fromDate || input.toDate) {
+  if (input.dateField !== "record") {
+    const from = input.fromDate ?? (input.month ? `${input.month}-01` : null);
+    const to =
+      input.toDate ??
+      (input.month && !input.fromDate
+        ? new Date(monthBounds(input.month).end.getTime() - 86_400_000)
+            .toISOString()
+            .slice(0, 10)
+        : null);
+    const range: Prisma.DateTimeFilter<"Record"> = {};
+    if (from) range.gte = localDayStart(from, input.timeZone);
+    if (to) range.lt = localDayStart(to, input.timeZone, 1);
+    if (input.dateField === "created") {
+      and.push({ createdAt: range });
+    } else {
+      // Imports leave `updatedAt` a few ms after `createdAt`; only a person's
+      // edit sets `updatedBy`.
+      and.push({ updatedAt: range, updatedBy: { not: null } });
+    }
+  } else if (input.fromDate || input.toDate) {
     const dateFilter: Prisma.DateTimeNullableFilter = {};
     if (input.fromDate) dateFilter.gte = parseUtcDate(input.fromDate);
     if (input.toDate) dateFilter.lt = nextUtcDay(input.toDate);
@@ -351,7 +386,7 @@ export const recordsRouter = router({
       const [rows, total, members] = await Promise.all([
         db.record.findMany({
           where,
-          orderBy: [...listOrder],
+          orderBy: orderFor(input.dateField),
           skip: offset,
           take: input.limit + 1,
           select: recordSelect,
@@ -434,6 +469,8 @@ export const recordsRouter = router({
           transferAccount: r.transferAccount,
           labels: r.labels,
           createdBy: creator,
+          createdAt: r.createdAt.toISOString(),
+          updatedAt: r.updatedAt.toISOString(),
           balance,
         };
       });
@@ -459,6 +496,8 @@ export const recordsRouter = router({
           type: true,
           transfer: true,
           recordDate: true,
+          createdAt: true,
+          updatedAt: true,
           account: { select: { currency: true } },
         },
       });
@@ -467,13 +506,21 @@ export const recordsRouter = router({
       let outMinor = 0;
       const byDayMinor: Record<string, number> = {};
       const currencyCount = new Map<string, number>();
+      const localDay = localDayOf(input.timeZone);
 
       for (const r of rows) {
         currencyCount.set(
           r.account.currency,
           (currencyCount.get(r.account.currency) ?? 0) + 1,
         );
-        const day = r.recordDate ? r.recordDate.toISOString().slice(0, 10) : "undated";
+        const day =
+          input.dateField === "created"
+            ? localDay(r.createdAt)
+            : input.dateField === "updated"
+              ? localDay(r.updatedAt)
+              : r.recordDate
+                ? r.recordDate.toISOString().slice(0, 10)
+                : "undated";
         if (!r.transfer && r.type !== "TRANSFER") {
           if (r.type === "INCOME") {
             inMinor += r.amount;
@@ -585,6 +632,9 @@ export const recordsRouter = router({
         transferAccount: r.transferAccount,
         transferPair,
         labels: r.labels,
+        createdAt: r.createdAt.toISOString(),
+        /** Null when nobody has edited it. */
+        editedAt: r.updatedBy ? r.updatedAt.toISOString() : null,
       };
     }),
 
@@ -1360,7 +1410,7 @@ export const recordsRouter = router({
 
       const rows = await db.record.findMany({
         where,
-        orderBy: [...listOrder],
+        orderBy: orderFor(input.dateField),
         take: 5000,
         select: recordSelect,
       });

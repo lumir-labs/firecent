@@ -41,6 +41,9 @@ import {
 import { TransactionDetailSheet } from "./transaction-detail-sheet";
 import { VirtualizedTransactions } from "./virtualized-transactions";
 
+type DateField = "record" | "created" | "updated";
+const DATE_FIELDS: DateField[] = ["record", "created", "updated"];
+
 type ChipKey = "all" | "EXPENSE" | "INCOME" | "TRANSFER";
 
 const PAGE_SIZE = 100;
@@ -69,6 +72,10 @@ export function TransactionsView() {
   const [categoryId, setCategoryId] = useState<number | undefined>(() => {
     const v = searchParams.get("category");
     return v ? Number(v) || undefined : undefined;
+  });
+  const [dateField, setDateField] = useState<DateField>(() => {
+    const v = searchParams.get("by");
+    return v === "created" || v === "updated" ? v : "record";
   });
   const [searchInput, setSearchInput] = useState(
     () => searchParams.get("q") || "",
@@ -104,11 +111,12 @@ export function TransactionsView() {
     if (chip !== "all") params.set("chip", chip);
     if (accountId) params.set("account", String(accountId));
     if (categoryId) params.set("category", String(categoryId));
+    if (dateField !== "record") params.set("by", dateField);
     if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
     const qs = params.toString();
     const url = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
     window.history.replaceState(null, "", url);
-  }, [period, chip, accountId, categoryId, debouncedSearch]);
+  }, [period, chip, accountId, categoryId, dateField, debouncedSearch]);
 
   const periodQuery = useMemo(() => resolvePeriodQuery(period), [period]);
 
@@ -117,6 +125,12 @@ export function TransactionsView() {
     const max = Number.parseFloat(maxAmount);
     return {
       ...periodQuery,
+      ...(dateField !== "record"
+        ? {
+            dateField,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          }
+        : {}),
       search: debouncedSearch.trim() || undefined,
       type:
         chip === "EXPENSE" || chip === "INCOME" || chip === "TRANSFER"
@@ -129,6 +143,7 @@ export function TransactionsView() {
     };
   }, [
     periodQuery,
+    dateField,
     debouncedSearch,
     chip,
     accountId,
@@ -150,6 +165,7 @@ export function TransactionsView() {
   const activeFilterCount =
     (accountId ? 1 : 0) +
     (categoryId ? 1 : 0) +
+    (dateField !== "record" ? 1 : 0) +
     (minAmount ? 1 : 0) +
     (maxAmount ? 1 : 0);
 
@@ -217,6 +233,7 @@ export function TransactionsView() {
     setChip("all");
     setAccountId(undefined);
     setCategoryId(undefined);
+    setDateField("record");
   }
 
   const toggleRowSelection = useCallback(
@@ -319,6 +336,17 @@ export function TransactionsView() {
 
         {/* Type quick chips (no category clutter) + removable secondary filter pills */}
         <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+          {dateField !== "record" && (
+            <button
+              type="button"
+              onClick={() => setDateField("record")}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 text-[13px] font-medium text-primary transition-colors hover:bg-primary/15"
+            >
+              <span className="truncate">{t(`filters.byPill.${dateField}`)}</span>
+              <X className="size-3.5 shrink-0" aria-hidden />
+            </button>
+          )}
+
           {(["all", "EXPENSE", "INCOME", "TRANSFER"] as ChipKey[]).map((k) => (
             <Toggle
               key={k}
@@ -437,6 +465,7 @@ export function TransactionsView() {
           >
             <VirtualizedTransactions
               rows={rows}
+              dateField={dateField}
               total={totalCount}
               byDay={summary.data?.byDay}
               summaryCurrency={summary.data?.currency}
@@ -462,6 +491,40 @@ export function TransactionsView() {
         desktop="dialog"
       >
         <div className="flex flex-col gap-4 px-5">
+          <div className="flex flex-col gap-1.5">
+            <span
+              id="tx-date-field"
+              className="text-[13px] font-medium text-muted-foreground"
+            >
+              {t("filters.dateField")}
+            </span>
+            <div
+              role="group"
+              aria-labelledby="tx-date-field"
+              className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1"
+            >
+              {DATE_FIELDS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={dateField === f}
+                  onClick={() => setDateField(f)}
+                  className={cn(
+                    "h-10 rounded-lg px-2 text-[13px] font-medium transition-colors",
+                    dateField === f
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t(`filters.by.${f}`)}
+                </button>
+              ))}
+            </div>
+            <p className="text-[12px] text-muted-foreground">
+              {t(`filters.byHint.${dateField}`)}
+            </p>
+          </div>
+
           <div className="flex flex-col gap-1.5">
             <label className="text-[13px] font-medium text-muted-foreground">
               {t("filters.account")}
