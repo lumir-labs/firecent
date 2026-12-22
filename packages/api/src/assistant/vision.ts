@@ -54,7 +54,7 @@ export function geminiLabel(model: string): string {
 export function resolveGeminiChain(): string[] {
   const list = (process.env.GEMINI_VISION_MODELS ?? "")
     .split(",")
-    .map((m) => m.trim())
+    .map((m: string) => m.trim())
     .filter(Boolean);
   const first = process.env.GEMINI_VISION_MODEL?.trim();
   return [
