@@ -1203,7 +1203,26 @@
       "account": "Cuenta",
       "amount": "Monto"
     },
+    "stamp": {
+      "created": "Creado: {date}",
+      "updated": "Modificado: {date}"
+    },
     "filters": {
+      "dateField": "Usar el periodo sobre",
+      "by": {
+        "record": "Movimiento",
+        "created": "Creación",
+        "updated": "Modificación"
+      },
+      "byHint": {
+        "record": "La fecha en que ocurrió el movimiento.",
+        "created": "El día en que lo registraste, lo más reciente primero.",
+        "updated": "Solo los que cambiaste después de crearlos."
+      },
+      "byPill": {
+        "created": "Por fecha de creación",
+        "updated": "Por fecha de modificación"
+      },
       "title": "Filtros",
       "account": "Cuenta",
       "allAccounts": "Todas las cuentas",
@@ -1895,6 +1914,10 @@
       "selectedDelta": "Neto seleccionado",
       "balanceExactMatch": "El balance proyectado cuadra exacto con el cierre del estado de cuenta.",
       "balanceGapTitle": "El balance difiere por {diff} respecto al cierre del estado de cuenta",
+      "bankBalance": "Según el banco",
+      "gapCause": "Causa probable: ya tienes {amount} en {label} con fecha {date}, y el estado trae otro igual del {rowDate}. Si es el mismo, omítelo y cuadra exacto.",
+      "gapCauseSkip": "Es el mismo, omitir",
+      "gapCauseView": "Ver el registrado",
       "balanceGapHint": "Posiblemente falta un estado de cuenta anterior. Puedes subirlo para unirlo aquí, importar así o agregar un ajuste por la diferencia.",
       "addBalanceAdjustment": "Agregar ajuste de saldo por la diferencia",
       "searchPlaceholder": "Buscar comercio, descripción, categoría o fecha…",

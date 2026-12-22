@@ -76,6 +76,8 @@ export const rawStatementExtractSchema = z.object({
     .nullish(),
   openingBalance: z.number().finite().nullish(),
   closingBalance: z.number().finite().nullish(),
+  /** Available balance: free credit on cards, money left on other accounts. */
+  availableBalance: z.number().finite().nullish(),
   /** Printed total charges/debits on statement summary (positive major units). */
   statementTotalCharges: z.number().nonnegative().nullish(),
   /** Printed total credits/payments on statement summary (positive major units). */
@@ -133,6 +135,21 @@ export type ReconciledRow = {
   transferAccountId: number | null;
   /** Optional statement-printed running balance after this row (Firecent signed minor units). */
   statementRunningBalanceMinor?: number | null;
+  /**
+   * Record with the same amount and payee, but dated too far away to be called
+   * a duplicate. Only worth showing when it explains why the balance is off.
+   */
+  similarRecord?: SimilarRecord | null;
+};
+
+export type SimilarRecord = { id: number; date: string; label: string };
+
+/** A new row that, left out, makes the balance match to the cent. */
+export type GapCause = {
+  rowUid: string;
+  rowDate: string;
+  amountMinor: number;
+  record: SimilarRecord;
 };
 
 export type ExistingPeriodRecord = {
@@ -224,6 +241,11 @@ export type ReconciliationSummary = {
   statementsCount: number;
   sourceFiles: string[];
   internalAudit?: StatementInternalAudit | null;
+  /** Available balance the closing balance was worked out from. */
+  availableBalanceMinor?: number | null;
+  gapCause?: GapCause | null;
+  /** Limit of the card; null when it has none saved. */
+  creditLimitMinor?: number | null;
 };
 
 export type AccountCandidate = {
@@ -436,6 +458,23 @@ export type TokenUsageSummary = {
  * Pure helper shared between server and client so toggling rows or editing amounts
  * in the Review Drawer recomputes projected balance & discrepancy instantaneously.
  */
+export function findGapCause(
+  rows: ReconciledRow[],
+  discrepancyMinor: number | null,
+): GapCause | null {
+  if (!discrepancyMinor) return null;
+  const row = rows.find(
+    (r) => r.selected && r.similarRecord && r.amountMinor === -discrepancyMinor,
+  );
+  if (!row?.similarRecord) return null;
+  return {
+    rowUid: row.uid,
+    rowDate: row.date,
+    amountMinor: row.amountMinor,
+    record: row.similarRecord,
+  };
+}
+
 export function recomputeReconciliationSummary(
   base: ReconciliationSummary,
   rows: ReconciledRow[],
@@ -487,6 +526,7 @@ export function recomputeReconciliationSummary(
     projectedCurrentBalanceMinor,
     discrepancyMinor,
     status,
+    gapCause: findGapCause(rows, discrepancyMinor),
   };
 }
 

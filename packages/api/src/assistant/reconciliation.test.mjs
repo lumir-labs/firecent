@@ -1,19 +1,79 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+  applyAvailableBalance,
   auditStatementInternalMath,
   daysBetweenIso,
   matchPayeeDeterministic,
   mergeAndDedupStatements,
   normalizeMerchant,
+  parseAvailableBalance,
   rankAccountCandidates,
   runDeterministicReconciliation,
   toFirecentSignedBalanceMinor,
 } from "./reconciliation.ts";
 import {
   computeProposalRunningBalances,
+  findGapCause,
   recomputeReconciliationSummary,
 } from "./types.ts";
+
+describe("Available balance", () => {
+  const card = { type: "CREDIT_CARD", creditLimit: 75000 };
+  const extract = (over) => ({
+    balanceConvention: "SIGNED",
+    transactions: [],
+    availableBalance: 372.77,
+    ...over,
+  });
+
+  test("is read from the message next to the statement", () => {
+    assert.equal(parseAvailableBalance("Esta es la Credisiman, saldo disponible $372.77"), 372.77);
+    assert.equal(parseAvailableBalance("disponible: USD 1,250.5"), 1250.5);
+    assert.equal(parseAvailableBalance("no sé el disponible"), null);
+    assert.equal(parseAvailableBalance("disponible al 12/05"), null);
+    assert.equal(parseAvailableBalance("Visa disponible 10, BAC disponible 20"), null);
+  });
+
+  test("on a card gives what is owed, in either convention", () => {
+    for (const [balanceConvention, expected] of [["SIGNED", -377.23], ["CREDIT_DEBT_POSITIVE", 377.23]]) {
+      const e = applyAvailableBalance(extract({ balanceConvention }), card);
+      assert.equal(e.closingBalance, expected);
+      assert.equal(toFirecentSignedBalanceMinor(e.closingBalance, card.type, balanceConvention), -37723);
+    }
+  });
+
+  test("copied as closing balance is corrected; a real one is kept", () => {
+    assert.equal(applyAvailableBalance(extract({ closingBalance: 372.77 }), card).closingBalance, -377.23);
+    assert.equal(applyAvailableBalance(extract({ closingBalance: -400 }), card).closingBalance, -400);
+  });
+
+  test("without a limit claims nothing; on a bank account it is the balance", () => {
+    const noLimit = { type: "CREDIT_CARD", creditLimit: null };
+    assert.equal(applyAvailableBalance(extract(), noLimit).closingBalance, null);
+    const bank = { type: "SAVINGS_ACCOUNT", creditLimit: null };
+    assert.equal(applyAvailableBalance(extract(), bank).closingBalance, 372.77);
+  });
+});
+
+describe("Cause of a gap", () => {
+  const record = { id: 9, date: "2026-09-20", label: "PedidosYa" };
+  const row = { uid: "a", date: "2026-12-05", selected: true, amountMinor: -24, similarRecord: record };
+
+  test("is the row already recorded under another date", () => {
+    assert.deepEqual(findGapCause([row], 24), {
+      rowUid: "a", rowDate: "2026-12-05", amountMinor: -24, record,
+    });
+  });
+
+  test("is not claimed unless leaving it out closes the gap exactly", () => {
+    assert.equal(findGapCause([row], 25), null);
+    assert.equal(findGapCause([row], -24), null);
+    assert.equal(findGapCause([row], 0), null);
+    assert.equal(findGapCause([{ ...row, selected: false }], 24), null);
+    assert.equal(findGapCause([{ ...row, similarRecord: null }], 24), null);
+  });
+});
 
 describe("Assistant reconciliation engine", () => {
   test("normalizes bank merchant strings and fuzzy-matches existing payees", () => {

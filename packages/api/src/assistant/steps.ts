@@ -72,3 +72,14 @@ export function scrubToolNames(text: string): string {
   const names = Object.keys(COPY).join("|");
   return text.replace(new RegExp("`?\\b(?:" + names + ")\\b(?:\\(\\))?`?", "g"), "Firecent");
 }
+
+const ES_WORDS = /[ñ¿¡]|(?<!\p{L})(?:el|la|los|las|esta|este|esto|es|en|mi|mis|con|por|para|qué|que|cuánto|gasté|pagué|saldo|cuenta|tarjeta|ayer|hoy|busca|registra|importa)(?!\p{L})/giu;
+const EN_WORDS = /\b(?:the|this|that|is|my|with|for|what|how|much|did|spent|paid|balance|account|card|yesterday|today|find|record|import|on|of)\b/gi;
+
+/** Language of a message when it is clear; otherwise the one of the app. */
+export function messageLocale(text: string, appLocale: "es" | "en"): "es" | "en" {
+  const es = text.match(ES_WORDS)?.length ?? 0;
+  const en = text.match(EN_WORDS)?.length ?? 0;
+  if (Math.abs(es - en) < 2) return appLocale;
+  return es > en ? "es" : "en";
+}

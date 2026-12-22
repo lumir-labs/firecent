@@ -1203,7 +1203,26 @@
       "account": "Account",
       "amount": "Amount"
     },
+    "stamp": {
+      "created": "Created: {date}",
+      "updated": "Edited: {date}"
+    },
     "filters": {
+      "dateField": "Apply the period to",
+      "by": {
+        "record": "Transaction",
+        "created": "Created",
+        "updated": "Edited"
+      },
+      "byHint": {
+        "record": "The date the transaction happened.",
+        "created": "The day you recorded it, newest first.",
+        "updated": "Only those changed after they were created."
+      },
+      "byPill": {
+        "created": "By date created",
+        "updated": "By date edited"
+      },
       "title": "Filters",
       "account": "Account",
       "allAccounts": "All accounts",
@@ -1895,6 +1914,10 @@
       "selectedDelta": "Selected net",
       "balanceExactMatch": "Projected balance matches the statement closing balance to the cent.",
       "balanceGapTitle": "Balance differs by {diff} from the statement closing balance",
+      "bankBalance": "Per the bank",
+      "gapCause": "Likely cause: you already have {amount} at {label} dated {date}, and the statement has the same one on {rowDate}. If they are the same, skip it and it matches exactly.",
+      "gapCauseSkip": "Same one, skip it",
+      "gapCauseView": "View the recorded one",
       "balanceGapHint": "An earlier statement may be missing. Upload it to merge here, import as-is, or add a balance adjustment for the gap.",
       "addBalanceAdjustment": "Add balance adjustment for the difference",
       "searchPlaceholder": "Search payee, description, category, or date…",

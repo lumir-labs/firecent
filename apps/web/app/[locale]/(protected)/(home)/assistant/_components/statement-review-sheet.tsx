@@ -47,6 +47,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
+import { formatDay } from "../../recurring/_components/format";
 import { TransactionDetailSheet } from "../../transactions/_components/transaction-detail-sheet";
 
 const MINOR_UNIT = 100;
@@ -172,6 +173,8 @@ export function StatementReviewSheet({
   const [expandedExtraRowUid, setExpandedExtraRowUid] = useState<string | null>(
     null,
   );
+  // Phones show one line per row; the fields open for the one being edited.
+  const [editingRowUid, setEditingRowUid] = useState<string | null>(null);
   const activeInspectRecordId = open ? inspectRecordId : null;
 
   const baseSummary = query.data?.summary ?? null;
@@ -409,6 +412,7 @@ export function StatementReviewSheet({
   const currency = liveSummary?.accountCurrency ?? "USD";
   const isGap = liveSummary?.status === "GAP_DETECTED";
   const isMatched = liveSummary?.status === "MATCHED";
+  const gapCause = liveSummary?.gapCause ?? null;
   const selectedCount = liveSummary?.selectedCount ?? 0;
 
   const content = (
@@ -431,31 +435,13 @@ export function StatementReviewSheet({
                 size="sm"
               />
               <div className="min-w-0">
-                <div className="flex flex-wrap items-baseline gap-x-2 text-[12px]">
+                <div className="flex items-baseline gap-x-2 text-[13px]">
                   <span className="truncate font-semibold text-foreground">
                     {liveSummary.accountName}
                   </span>
-                  <span className="text-muted-foreground">→</span>
-                  <Money
-                    value={liveSummary.projectedBalanceMinor / MINOR_UNIT}
-                    currency={currency}
-                    weight="semibold"
-                    className={cn(
-                      "text-[13px]",
-                      isMatched && "text-positive",
-                      isGap && "text-warning",
-                    )}
-                  />
-                  {liveSummary.statementClosingBalanceMinor != null && (
-                    <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                      ({t("blocks.statementClosing")}:{" "}
-                      <Money
-                        value={
-                          liveSummary.statementClosingBalanceMinor / MINOR_UNIT
-                        }
-                        currency={currency}
-                      />
-                      )
+                  {liveSummary.accountLast4 && (
+                    <span className="num text-muted-foreground">
+                      ·· {liveSummary.accountLast4}
                     </span>
                   )}
                 </div>
@@ -490,7 +476,7 @@ export function StatementReviewSheet({
                   }
                   aria-label={t("blocks.refreshBalance")}
                   title={t("blocks.refreshBalance")}
-                  className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+                  className="size-10 rounded-lg text-muted-foreground hover:text-foreground sm:size-8"
                 >
                   <RefreshCw
                     className={cn(
@@ -506,49 +492,59 @@ export function StatementReviewSheet({
           {/* Unified smooth scroll area (details + filters + transaction rows scroll together on mobile!) */}
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3 sm:px-6">
             {/* Compact balance breakdown */}
-            <div className="grid grid-cols-3 divide-x overflow-hidden rounded-xl border bg-muted/25 text-center">
-              <div className="px-2 py-2">
-                <span className="block text-[11px] text-muted-foreground">
-                  {t("blocks.dbBalance")}
-                </span>
-                <Money
-                  value={liveSummary.dbBalanceAtPeriodEndMinor / MINOR_UNIT}
-                  currency={currency}
-                  weight="semibold"
-                  className="text-[13px]"
-                />
-              </div>
-              <div className="px-2 py-2">
-                <span className="block text-[11px] text-muted-foreground">
-                  {t("review.selectedDelta")}
-                </span>
-                <Money
-                  value={liveSummary.selectedDeltaMinor / MINOR_UNIT}
-                  currency={currency}
-                  tone="movement"
-                  kind={
-                    liveSummary.selectedDeltaMinor >= 0 ? "INCOME" : "EXPENSE"
-                  }
-                  weight="semibold"
-                  className="text-[13px]"
-                />
-              </div>
-              <div className="px-2 py-2">
-                <span className="block text-[11px] text-muted-foreground">
-                  {liveSummary.statementClosingBalanceMinor != null
-                    ? t("blocks.statementClosing")
-                    : t("blocks.projectedBalance")}
-                </span>
-                <Money
-                  value={
-                    (liveSummary.statementClosingBalanceMinor ??
-                      liveSummary.projectedBalanceMinor) / MINOR_UNIT
-                  }
-                  currency={currency}
-                  weight="semibold"
-                  className="text-[13px]"
-                />
-              </div>
+            <div
+              className={cn(
+                "grid gap-px overflow-hidden rounded-xl border bg-border text-center",
+                liveSummary.statementClosingBalanceMinor != null
+                  ? "grid-cols-2 sm:grid-cols-4"
+                  : "grid-cols-3",
+              )}
+            >
+              {(
+                [
+                  [
+                    t("blocks.dbBalance"),
+                    liveSummary.dbBalanceAtPeriodEndMinor,
+                    "",
+                  ],
+                  [t("review.selectedDelta"), liveSummary.selectedDeltaMinor, ""],
+                  [
+                    t("blocks.projectedBalance"),
+                    liveSummary.projectedBalanceMinor,
+                    isMatched ? "text-positive" : isGap ? "text-warning" : "",
+                  ],
+                  ...(liveSummary.statementClosingBalanceMinor != null
+                    ? [
+                        [
+                          t("review.bankBalance"),
+                          liveSummary.statementClosingBalanceMinor,
+                          "",
+                        ] as const,
+                      ]
+                    : []),
+                ] as const
+              ).map(([label, minor, tone], i) => (
+                <div key={label} className="min-w-0 bg-card px-2 py-2">
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {label}
+                  </span>
+                  <Money
+                    value={minor / MINOR_UNIT}
+                    currency={currency}
+                    weight="semibold"
+                    {...(i === 1
+                      ? {
+                          tone: "movement" as const,
+                          kind:
+                            minor >= 0
+                              ? ("INCOME" as const)
+                              : ("EXPENSE" as const),
+                        }
+                      : {})}
+                    className={cn("text-[13px]", tone)}
+                  />
+                </div>
+              ))}
             </div>
 
             {/* Balance status banner */}
@@ -569,12 +565,47 @@ export function StatementReviewSheet({
                         diff: `${liveSummary.discrepancyMinor > 0 ? "+" : ""}${(liveSummary.discrepancyMinor / MINOR_UNIT).toFixed(2)} ${currency}`,
                       })}
                     </p>
-                    <p className="mt-0.5 text-[11px] opacity-90">
-                      {t("review.balanceGapHint")}
+                    <p className="mt-0.5 text-[12px] text-foreground/80">
+                      {gapCause
+                        ? t("review.gapCause", {
+                            amount: formatMoneyText(
+                              locale,
+                              Math.abs(gapCause.amountMinor) / MINOR_UNIT,
+                              currency,
+                              { tone: "plain" },
+                            ),
+                            label: gapCause.record.label,
+                            date: formatDay(locale, gapCause.record.date),
+                            rowDate: formatDay(locale, gapCause.rowDate),
+                          })
+                        : t("review.balanceGapHint")}
                     </p>
                   </div>
                 </div>
-                {!isReadOnly && (
+                {!isReadOnly && gapCause && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() =>
+                        updateRow(gapCause.rowUid, { selected: false })
+                      }
+                      className="h-10 flex-1 rounded-lg text-[12px] sm:h-8 sm:flex-none"
+                    >
+                      {t("review.gapCauseSkip")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setInspectRecordId(gapCause.record.id)}
+                      className="h-10 flex-1 rounded-lg bg-card text-[12px] sm:h-8 sm:flex-none"
+                    >
+                      {t("review.gapCauseView")}
+                    </Button>
+                  </div>
+                )}
+                {!isReadOnly && (!gapCause || includeAdjustment) && (
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-card px-2.5 py-1.5 text-[12px] font-medium text-foreground ring-1 ring-border">
                       <Checkbox
@@ -609,11 +640,11 @@ export function StatementReviewSheet({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t("review.searchPlaceholder")}
-                  className="h-9 rounded-xl bg-card pl-9 text-[13px]"
+                  className="h-11 rounded-xl bg-card pl-9 text-base sm:h-9 sm:text-[13px]"
                 />
               </div>
               <div className="flex items-center gap-2">
-                <div className="flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto pb-0.5">
+                <div className="no-scrollbar -mx-4 flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
                   {(
                     [
                       ["all", t("review.tabs.all", { count: String(counts.all) })],
@@ -655,7 +686,7 @@ export function StatementReviewSheet({
                       type="button"
                       onClick={() => setTab(key)}
                       className={cn(
-                        "h-8 shrink-0 rounded-full border px-3 text-[12px] font-medium whitespace-nowrap transition-colors",
+                        "h-9 shrink-0 rounded-full border px-3 text-[12px] font-medium whitespace-nowrap transition-colors sm:h-8",
                         tab === key
                           ? "border-transparent bg-foreground text-background"
                           : "bg-card text-foreground hover:bg-accent",
@@ -686,19 +717,18 @@ export function StatementReviewSheet({
                 )}
               </div>
               {!isReadOnly && (
-                <div className="flex items-center justify-end gap-2 text-[12px] sm:hidden">
+                <div className="flex items-center justify-between text-[13px] sm:hidden">
                   <button
                     type="button"
                     onClick={selectAllNew}
-                    className="font-medium text-primary-text"
+                    className="min-h-10 font-medium text-primary-text"
                   >
                     {t("review.selectNew")}
                   </button>
-                  <span className="text-muted-foreground">·</span>
                   <button
                     type="button"
                     onClick={deselectAll}
-                    className="font-medium text-muted-foreground"
+                    className="min-h-10 font-medium text-muted-foreground"
                   >
                     {t("review.deselectAll")}
                   </button>
@@ -958,46 +988,105 @@ export function StatementReviewSheet({
                       </div>
                     ) : null;
 
+                  const editing = editingRowUid === row.uid;
+                  const mobileMeta = [
+                    formatDay(locale, row.date),
+                    row.isDuplicate
+                      ? t("review.alreadyRecorded")
+                      : row.type !== "TRANSFER"
+                        ? activeCat
+                          ? localizeCategoryName(activeCat, locale)
+                          : t("review.uncategorized")
+                        : row.transferMode === "LINK_EXISTING" &&
+                            row.matchedTransferInfo
+                          ? row.matchedTransferInfo.accountName
+                          : row.transferMode === "CREATE_PAIR"
+                            ? (otherAccounts.find(
+                                (a) => a.id === row.transferAccountId,
+                              )?.name ?? t("review.types.TRANSFER"))
+                            : t("review.unmatchedTransferBadge"),
+                  ].join(" · ");
+
                   return (
                     <div
                       key={row.uid}
                       className={cn(
-                        "flex flex-col gap-2.5 p-3.5 transition-colors sm:flex-row sm:items-start sm:gap-3",
+                        "flex flex-col gap-3 px-3.5 py-2 transition-colors sm:flex-row sm:items-start sm:gap-3 sm:p-3.5",
                         !row.selected && "bg-muted/25 opacity-60",
                       )}
                     >
-                      {/* Checkbox + Date/Time + Mobile Amount/Balance */}
-                      <div className="flex items-start justify-between gap-2 sm:pt-1">
-                        <div className="flex items-start gap-2.5">
-                          <Checkbox
-                            disabled={isReadOnly}
-                            checked={row.selected}
-                            onCheckedChange={(v) =>
-                              updateRow(row.uid, { selected: Boolean(v) })
-                            }
-                            aria-label={row.description}
-                            className="mt-0.5"
-                          />
-                          <div className="sm:w-20">
-                            <span className="num block text-[12px] font-medium text-muted-foreground">
-                              {row.date}
+                      {/* Phone: one line, tap to edit */}
+                      <div className="flex min-h-12 items-center gap-3 sm:hidden">
+                        <Checkbox
+                          disabled={isReadOnly}
+                          checked={row.selected}
+                          onCheckedChange={(v) =>
+                            updateRow(row.uid, { selected: Boolean(v) })
+                          }
+                          aria-label={row.description}
+                          className="size-5 after:-inset-3"
+                        />
+                        <button
+                          type="button"
+                          aria-expanded={editing}
+                          onClick={() =>
+                            setEditingRowUid(editing ? null : row.uid)
+                          }
+                          className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 text-left"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[14px] font-semibold text-foreground">
+                              {(row.type !== "TRANSFER" && row.payeeName) ||
+                                row.description}
                             </span>
-                            {row.time && (
-                              <span className="num block text-[11px] text-muted-foreground/75">
-                                {row.time}
-                              </span>
+                            <span className="block truncate text-[12px] text-muted-foreground">
+                              {mobileMeta}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            {renderSignedAmount()}
+                            {renderRunningBalanceLine()}
+                          </span>
+                          <ChevronDown
+                            aria-hidden
+                            className={cn(
+                              "size-4 shrink-0 text-muted-foreground transition-transform",
+                              editing && "rotate-180",
                             )}
-                          </div>
-                        </div>
-                        {/* Mobile amount + live running balance */}
-                        <div className="text-right sm:hidden">
-                          {renderSignedAmount()}
-                          {renderRunningBalanceLine()}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Desktop: checkbox + date */}
+                      <div className="hidden items-start gap-2.5 pt-1 sm:flex">
+                        <Checkbox
+                          disabled={isReadOnly}
+                          checked={row.selected}
+                          onCheckedChange={(v) =>
+                            updateRow(row.uid, { selected: Boolean(v) })
+                          }
+                          aria-label={row.description}
+                          className="mt-0.5"
+                        />
+                        <div className="w-20">
+                          <span className="num block text-[12px] font-medium text-muted-foreground">
+                            {formatDay(locale, row.date)}
+                          </span>
+                          {row.time && (
+                            <span className="num block text-[11px] text-muted-foreground/75">
+                              {row.time}
+                            </span>
+                          )}
                         </div>
                       </div>
 
                       {/* Main editable fields */}
-                      <div className="min-w-0 flex-1 space-y-2">
+                      <div
+                        className={cn(
+                          "min-w-0 flex-1 space-y-2.5 pb-2 sm:block sm:space-y-2 sm:pb-0",
+                          !editing && "hidden",
+                        )}
+                      >
                         {/* Row 1: Description + Badges */}
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[13px] font-semibold text-foreground">
@@ -1166,7 +1255,7 @@ export function StatementReviewSheet({
                               )
                             }
                             aria-label={t("review.typeLabel")}
-                            className="h-8 rounded-lg border bg-background px-2 text-[12px] font-medium outline-none focus:border-primary sm:col-span-3"
+                            className="h-11 rounded-lg border bg-background px-3 text-base outline-none focus:border-primary sm:h-8 sm:col-span-3 sm:px-2 sm:text-[12px] sm:font-medium"
                           >
                             <option value="EXPENSE">{t("review.types.EXPENSE")}</option>
                             <option value="INCOME">{t("review.types.INCOME")}</option>
@@ -1185,7 +1274,7 @@ export function StatementReviewSheet({
                                 }
                                 placeholder={t("review.payeePlaceholder")}
                                 aria-label={t("review.payeeLabel")}
-                                className="h-8 rounded-lg border bg-background px-2.5 text-[12px] outline-none focus:border-primary sm:col-span-4"
+                                className="h-11 rounded-lg border bg-background px-3 text-base outline-none focus:border-primary sm:h-8 sm:col-span-4 sm:px-2.5 sm:text-[12px]"
                               />
 
                               {/* Category select */}
@@ -1208,8 +1297,8 @@ export function StatementReviewSheet({
                                   }
                                   aria-label={t("review.categoryLabel")}
                                   className={cn(
-                                    "h-8 w-full rounded-lg border bg-background pr-2 text-[12px] outline-none focus:border-primary",
-                                    activeCat ? "pl-8" : "pl-2.5",
+                                    "h-11 w-full rounded-lg border bg-background pr-2 text-base outline-none focus:border-primary sm:h-8 sm:text-[12px]",
+                                    activeCat ? "pl-9 sm:pl-8" : "pl-3 sm:pl-2.5",
                                   )}
                                 >
                                   <option value="">
@@ -1232,7 +1321,7 @@ export function StatementReviewSheet({
                                 handleTransferBindingChange(row, e.target.value)
                               }
                               aria-label={t("review.transferLinkLabel")}
-                              className="h-8 rounded-lg border bg-background px-2.5 text-[12px] outline-none focus:border-primary sm:col-span-9"
+                              className="h-11 rounded-lg border bg-background px-3 text-base outline-none focus:border-primary sm:h-8 min-w-0 sm:col-span-9 sm:px-2.5 sm:text-[12px]"
                             >
                               <option value="UNMATCHED">
                                 {t("review.transferOptionUnmatched")}
@@ -1287,7 +1376,7 @@ export function StatementReviewSheet({
                                     })
                                   }
                                   className={cn(
-                                    "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors",
+                                    "inline-flex h-9 items-center gap-1 rounded-full border px-3 text-[12px] sm:h-6 sm:px-2 sm:text-[11px] font-medium transition-colors",
                                     active
                                       ? "border-foreground/30 bg-accent text-foreground"
                                       : "border-transparent bg-muted/60 text-muted-foreground hover:bg-muted",
@@ -1421,7 +1510,7 @@ export function StatementReviewSheet({
                     if (!proposalId) return;
                     saveDraftMutation.mutate({ proposalId, rows });
                   }}
-                  className="h-10 rounded-xl px-3.5 text-[13px]"
+                  className="h-11 rounded-xl px-3.5 text-[13px] sm:h-10"
                 >
                   {t("review.saveDraft")}
                 </Button>
@@ -1439,7 +1528,7 @@ export function StatementReviewSheet({
                       includeBalanceAdjustment: includeAdjustment,
                     });
                   }}
-                  className="h-10 flex-1 rounded-xl px-4 text-[13px] font-semibold sm:flex-none"
+                  className="h-11 flex-1 rounded-xl px-4 text-[13px] font-semibold sm:h-10 sm:flex-none"
                 >
                   {applyMutation.isPending && (
                     <Loader2 className="mr-1.5 size-4 animate-spin" />

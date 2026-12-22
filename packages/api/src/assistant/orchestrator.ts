@@ -19,7 +19,7 @@ import {
   resolveRunModels,
 } from "./models";
 import { localNow } from "./search";
-import { scrubToolNames, stepCopy } from "./steps";
+import { messageLocale, scrubToolNames, stepCopy } from "./steps";
 import {
   CHAT_READ_TOOLS,
   CHAT_WRITE_TOOLS,
@@ -31,6 +31,7 @@ import { geminiLabel, hasGeminiVision, readImagesWithGemini } from "./vision";
 import type { Context } from "../trpc";
 import {
   auditStatementInternalMath,
+  parseAvailableBalance,
   rankAccountCandidates,
   reconcileStatementsWithDb,
   type OrgAccountInfo,
@@ -152,6 +153,7 @@ Statement extraction rules (when user attaches PDF, Excel, CSV, or image of a ba
    - Set \`balanceConvention\`:
      * "CREDIT_DEBT_POSITIVE" for credit card statements where a positive number like "$450.00" means debt owed (the most common format).
      * "SIGNED" for bank/checking/savings accounts or statements where debt is already negative.
+   - What the user writes next to the file (account, balance, period) is part of the data: use it, above all when the image does not show it. "Saldo disponible" goes in \`availableBalance\` as is; never turn it into \`closingBalance\` yourself.
 4. Account selection:
    - Pass \`accountId\` ONLY if you are confident which org account matches (exact last 4 digits, unmistakable name, or user explicitly named it / active pending draft in this thread).
    - If uncertain or ambiguous, set \`accountId: null\` — the server will store your extraction and display an interactive Account Picker UI component without needing to re-read the file!
@@ -199,6 +201,11 @@ const STATEMENT_TOOL: AiToolDefinition = {
           },
           openingBalance: { type: ["number", "null"] },
           closingBalance: { type: ["number", "null"] },
+          availableBalance: {
+            type: ["number", "null"],
+            description:
+              "Available balance (\"saldo disponible\", \"disponible\") printed or written by the user. On a credit card it is free credit, NOT the closing balance.",
+          },
           statementTotalCharges: {
             type: ["number", "null"],
             description:
@@ -611,6 +618,28 @@ export function buildDeterministicReconcileMessage(
     );
   }
 
+  if (summary.availableBalanceMinor != null) {
+    const available = formatMoneySimple(summary.availableBalanceMinor, c);
+    if (summary.accountType === "CREDIT_CARD" && !summary.creditLimitMinor) {
+      parts.push(
+        es
+          ? `Me diste un saldo disponible de **${available}**, pero la tarjeta no tiene límite guardado y no puedo saber cuánto debes. Agrégalo en Cuentas para comprobar que cuadra.`
+          : `You gave an available balance of **${available}**, but the card has no saved limit, so I can't tell what you owe. Add it in Accounts to check that it matches.`,
+      );
+    } else if (
+      summary.accountType === "CREDIT_CARD" &&
+      summary.statementClosingBalanceMinor != null
+    ) {
+      const limit = formatMoneySimple(summary.creditLimitMinor!, c);
+      const owed = formatMoneySimple(-summary.statementClosingBalanceMinor, c);
+      parts.push(
+        es
+          ? `Con tu saldo disponible de **${available}** y tu límite de ${limit}, deberías **${owed}**.`
+          : `With **${available}** available and a ${limit} limit, you would owe **${owed}**.`,
+      );
+    }
+  }
+
   if (summary.status === "MATCHED" && summary.statementClosingBalanceMinor != null) {
     parts.push(
       es
@@ -622,10 +651,17 @@ export function buildDeterministicReconcileMessage(
     summary.discrepancyMinor != null &&
     summary.statementClosingBalanceMinor != null
   ) {
+    const g = summary.gapCause;
+    const amount = g ? formatMoneySimple(Math.abs(g.amountMinor), c) : "";
+    const cause = g
+      ? es
+        ? ` **Causa probable:** ya tienes un movimiento de **${amount}** en ${g.record.label} con fecha ${g.record.date}, y el estado de cuenta trae otro igual del ${g.rowDate}. Si es el mismo, desmárcalo en la revisión y cuadra exacto.`
+        : ` **Likely cause:** you already have a **${amount}** record at ${g.record.label} dated ${g.record.date}, and the statement has the same one on ${g.rowDate}. If they are the same, untick it in the review and it matches exactly.`
+      : null;
     parts.push(
       es
-        ? `El balance proyectado (${formatMoneySimple(summary.projectedBalanceMinor, c)}) no cuadra con el cierre del estado de cuenta (${formatMoneySimple(summary.statementClosingBalanceMinor, c)}): hay una diferencia de **${formatMoneySimple(summary.discrepancyMinor, c)}**. Puede que falte un estado de cuenta anterior — puedes subirlo aquí mismo para unirlo, o abrir la revisión e importar así.`
-        : `Projected balance (${formatMoneySimple(summary.projectedBalanceMinor, c)}) differs from statement closing balance (${formatMoneySimple(summary.statementClosingBalanceMinor, c)}) by **${formatMoneySimple(summary.discrepancyMinor, c)}**. An earlier statement may be missing — upload it right here to bridge the gap, or review and import as-is.`,
+        ? `El balance proyectado (${formatMoneySimple(summary.projectedBalanceMinor, c)}) no cuadra con el cierre del estado de cuenta (${formatMoneySimple(summary.statementClosingBalanceMinor, c)}): hay una diferencia de **${formatMoneySimple(summary.discrepancyMinor, c)}**.${cause ?? " Puede que falte un estado de cuenta anterior — puedes subirlo aquí mismo para unirlo, o abrir la revisión e importar así."}`
+        : `Projected balance (${formatMoneySimple(summary.projectedBalanceMinor, c)}) differs from statement closing balance (${formatMoneySimple(summary.statementClosingBalanceMinor, c)}) by **${formatMoneySimple(summary.discrepancyMinor, c)}**.${cause ?? " An earlier statement may be missing — upload it right here to bridge the gap, or review and import as-is."}`,
     );
   }
 
@@ -1198,7 +1234,8 @@ export async function runAssistantTurn(opts: {
   signal?: AbortSignal;
   emit: (event: StreamEvent) => void;
 }): Promise<void> {
-  const locale = opts.locale ?? "es";
+  // Steps, summaries and answer all follow the language of the message.
+  const locale = messageLocale(opts.message, opts.locale ?? "es");
   const es = locale === "es";
   let attachments = opts.attachments ?? [];
   const threadId = opts.threadId;
@@ -1710,6 +1747,7 @@ export async function runAssistantTurn(opts: {
         toolOut = await stageStatement({
           args,
           round,
+          message: opts.message,
           orgId: opts.orgId,
           userId: opts.userId,
           threadId,
@@ -1894,6 +1932,7 @@ function switchLabel(
 async function stageStatement(ctx: {
   args: Record<string, unknown>;
   round: number;
+  message: string;
   orgId: string;
   userId: string;
   threadId: string;
@@ -1922,7 +1961,13 @@ async function stageStatement(ctx: {
     };
   }
 
-  const extract: RawStatementExtract = parsed.data;
+  // With one file, the balance written in the message can only be about it.
+  const extract: RawStatementExtract = {
+    ...parsed.data,
+    availableBalance:
+      parsed.data.availableBalance ??
+      (ctx.attachments.length === 1 ? parseAvailableBalance(ctx.message) : null),
+  };
   const requestedAccountId =
     typeof ctx.args.accountId === "number" &&
     ctx.snapshot.accounts.some((a) => a.id === ctx.args.accountId)

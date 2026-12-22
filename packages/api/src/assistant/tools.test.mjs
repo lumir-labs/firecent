@@ -12,7 +12,7 @@ import {
   toIsoDate,
   toMinor,
 } from "./search.ts";
-import { scrubToolNames, stepCopy } from "./steps.ts";
+import { messageLocale, scrubToolNames, stepCopy } from "./steps.ts";
 import { CHAT_READ_TOOLS, CHAT_WRITE_TOOLS } from "./tools.ts";
 import { readImagesWithGemini } from "./vision.ts";
 
@@ -178,6 +178,13 @@ describe("record search", () => {
 });
 
 describe("friendly steps", () => {
+  test("follow the language of the message when it is clear", () => {
+    assert.equal(messageLocale("Esta es la Credisiman, saldo disponible $372.77", "en"), "es");
+    assert.equal(messageLocale("How much did I spend this month?", "es"), "en");
+    assert.equal(messageLocale("Netflix 12.99", "en"), "en");
+    assert.equal(messageLocale("", "es"), "es");
+  });
+
   test("every tool has its own copy in both languages, without its name", () => {
     for (const tool of [...CHAT_READ_TOOLS, ...CHAT_WRITE_TOOLS]) {
       const { name } = tool.function;

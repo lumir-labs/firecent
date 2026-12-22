@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db, type Prisma } from "@app/db";
 import {
+  findGapCause,
   recomputeReconciliationSummary,
   type AccountCandidate,
   type MatchedTransferInfo,
@@ -173,6 +174,45 @@ export function toFirecentSignedBalanceMinor(
     return -minor;
   }
   return minor;
+}
+
+/**
+ * "Saldo disponible $372.77" written next to a statement. Null when the text
+ * gives no amount, or gives several different ones.
+ */
+export function parseAvailableBalance(text: string): number | null {
+  const found = new Set<number>();
+  const re = /(?:disponibles?|available)[^\d\n]{0,24}(\d[\d,]*(?:\.\d{1,2})?)(?![\d/%-]|\.\d)/gi;
+  for (const m of text.matchAll(re)) found.add(Number(m[1]!.replace(/,/g, "")));
+  return found.size === 1 ? [...found][0]! : null;
+}
+
+/**
+ * Turns an available balance into the closing balance when the statement has
+ * none. On a card, what is owed is the limit minus what is available.
+ */
+export function applyAvailableBalance(
+  extract: RawStatementExtract,
+  account: { type: string; creditLimit: number | null },
+): RawStatementExtract {
+  const available = extract.availableBalance;
+  if (available == null) return extract;
+  const isCard = account.type === "CREDIT_CARD";
+  // Models sometimes also copy the available credit as the closing balance.
+  const copied =
+    isCard &&
+    extract.closingBalance != null &&
+    Math.abs(extract.closingBalance) === available;
+  if (extract.closingBalance != null && !copied) return extract;
+  if (!isCard) return { ...extract, closingBalance: available };
+  if (!account.creditLimit) return { ...extract, closingBalance: null };
+  const owed =
+    (account.creditLimit - Math.round(available * MINOR_UNIT)) / MINOR_UNIT;
+  return {
+    ...extract,
+    closingBalance:
+      extract.balanceConvention === "CREDIT_DEBT_POSITIVE" ? owed : -owed,
+  };
 }
 
 export function rawTxToSignedMinor(tx: RawExtractedTransaction): number {
@@ -931,6 +971,7 @@ export async function reconcileStatementsWithDb(opts: {
         currency: true,
         color: true,
         accountNumber: true,
+        creditLimit: true,
       },
     }),
     db.record.aggregate({
@@ -1113,7 +1154,14 @@ export async function reconcileStatementsWithDb(opts: {
       ? (balanceAtPeriodEndAgg._sum.amount ?? 0)
       : currentDbBalanceMinor;
 
-  return runDeterministicReconciliation({
+  const extracts = opts.extracts.map((e) => applyAvailableBalance(e, account));
+  const latest = mergeAndDedupStatements(extracts).orderedExtracts.at(-1);
+  // Only when it is what gave (or could not give) the closing balance.
+  const usedAvailable =
+    latest?.availableBalance != null &&
+    (latest.closingBalance == null || !opts.extracts.includes(latest));
+
+  const result = runDeterministicReconciliation({
     account: {
       id: account.id,
       name: account.name,
@@ -1134,7 +1182,7 @@ export async function reconcileStatementsWithDb(opts: {
           amount: latestRecord.amount,
         }
       : null,
-    extracts: opts.extracts,
+    extracts,
     existingAccountRecords,
     payees,
     payeeDefaultCategory,
@@ -1143,6 +1191,59 @@ export async function reconcileStatementsWithDb(opts: {
     openUnmatchedTransfers,
     locale: opts.locale,
   });
+  if (usedAvailable) {
+    result.summary.availableBalanceMinor = Math.round(
+      latest.availableBalance! * MINOR_UNIT,
+    );
+    result.summary.creditLimitMinor = account.creditLimit;
+  }
+
+  // Off by exactly one new row: was it already recorded under another date?
+  const gap = result.summary.discrepancyMinor;
+  const suspects = gap
+    ? result.rows.filter((r) => r.selected && r.amountMinor === -gap)
+    : [];
+  if (gap && suspects.length > 0) {
+    const claimed = result.rows
+      .map((r) => r.duplicateRecordId)
+      .filter((id): id is number => id != null);
+    const sameAmount = await db.record.findMany({
+      where: {
+        organizationId: opts.orgId,
+        accountId: opts.accountId,
+        deletedAt: null,
+        amount: -gap,
+        recordDate: { not: null },
+        id: { notIn: claimed },
+      },
+      orderBy: { recordDate: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        recordDate: true,
+        note: true,
+        transfer: true,
+        payeeId: true,
+        payee: { select: { name: true } },
+      },
+    });
+    for (const row of suspects) {
+      const rec = sameAmount.find((r) =>
+        row.type === "TRANSFER"
+          ? r.transfer
+          : row.payeeId != null && r.payeeId === row.payeeId,
+      );
+      if (rec) {
+        row.similarRecord = {
+          id: rec.id,
+          date: rec.recordDate!.toISOString().slice(0, 10),
+          label: rec.payee?.name || rec.note || row.description,
+        };
+      }
+    }
+    result.summary.gapCause = findGapCause(result.rows, gap);
+  }
+  return result;
 }
 
 /**
