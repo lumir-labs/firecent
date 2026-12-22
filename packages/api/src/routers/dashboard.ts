@@ -9,6 +9,7 @@ import {
 } from "../lib/card-cycle";
 import { p } from "../permissions";
 import { protectedProcedure, requirePermission, router } from "../trpc";
+import { postDueAutoRecurrings } from "../lib/recurring-posting";
 
 /**
  * `Record.amount` is an integer in minor units (cents), signed: expenses and
@@ -165,6 +166,8 @@ export const dashboardRouter = router({
           message: "No active organization",
         });
       }
+      // So the balances include anything AUTO owes as of today.
+      await postDueAutoRecurrings(orgId);
 
       const now = new Date();
       const monthStr =

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { dispatchDueDailyNotifications } from "@app/api/push-notifications";
+import { postDueAutoRecurrings } from "@app/api/recurring-posting";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +23,10 @@ async function handleCron(req: Request) {
   }
 
   try {
+    // Post AUTO recurrings first so notifications see them as done.
+    const recurring = await postDueAutoRecurrings();
     const result = await dispatchDueDailyNotifications();
-    return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({ ok: true, ...result, recurring });
   } catch (err) {
     console.error("[cron/notifications] dispatch failed:", err);
     return NextResponse.json(

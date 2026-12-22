@@ -13,7 +13,8 @@
     "./constants": "./src/api-keys/constants.ts",
     "./assistant-types": "./src/assistant/types.ts",
     "./assistant": "./src/assistant/orchestrator.ts",
-    "./push-notifications": "./src/lib/push-notifications.ts"
+    "./push-notifications": "./src/lib/push-notifications.ts",
+    "./recurring-posting": "./src/lib/recurring-posting.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

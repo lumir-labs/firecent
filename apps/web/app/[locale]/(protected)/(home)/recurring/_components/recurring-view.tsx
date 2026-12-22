@@ -45,7 +45,14 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
-type ViewTab = "upcoming" | "all";
+import {
+  ConfirmRecurringSheet,
+  type RecurringItem,
+} from "./confirm-recurring-sheet";
+import { currencyPrefix, formatDay, todayStr } from "./format";
+import { RecurringHistory } from "./recurring-history";
+
+type ViewTab = "upcoming" | "all" | "history";
 type RecType = "EXPENSE" | "INCOME" | "TRANSFER";
 type Freq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 type Mode = "AUTO" | "MANUAL";
@@ -108,25 +115,9 @@ function formatScheduleLabel(
   return base;
 }
 
-function todayStr() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function currencyPrefix(currency: string): string {
-  try {
-    return (
-      new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency,
-        currencyDisplay: "narrowSymbol",
-      })
-        .formatToParts(0)
-        .find((p) => p.type === "currency")?.value ?? "$"
-    );
-  } catch {
-    return "$";
-  }
+/** True when the next occurrence is today or earlier. */
+function isDue(nextDate: string | null) {
+  return nextDate !== null && nextDate <= todayStr();
 }
 
 export function RecurringView() {
@@ -136,41 +127,48 @@ export function RecurringView() {
   const utils = trpc.useUtils();
 
   const [tab, setTab] = useState<ViewTab>("upcoming");
+  const [sideTab, setSideTab] = useState<"all" | "history">("all");
   const [addOpen, setAddOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [deleteArmed, setDeleteArmed] = useState(false);
 
   const query = trpc.recurring.list.useQuery();
   const data = query.data;
   const selected = data?.items.find((i) => i.id === selectedId) ?? null;
+  const confirming = data?.items.find((i) => i.id === confirmId) ?? null;
+
+  const openDetail = (id: number) => {
+    setDeleteArmed(false);
+    setSelectedId(id);
+  };
 
   const invalidate = async () => {
     await Promise.all([
       utils.recurring.list.invalidate(),
+      utils.recurring.history.invalidate(),
       utils.records.list.invalidate(),
       utils.accounts.list.invalidate(),
       utils.dashboard.home.invalidate(),
     ]);
   };
 
-  const confirmMutation = trpc.recurring.confirm.useMutation({
-    onSuccess: async () => {
-      await invalidate();
-      firecentToast(t("confirmedToast"));
-    },
-  });
-
   const skipMutation = trpc.recurring.skip.useMutation({
     onSuccess: async () => {
       await invalidate();
       firecentToast(t("skippedToast"));
     },
+    onError: () => firecentToast(t("errorToast")),
   });
 
   const updateMutation = trpc.recurring.update.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await invalidate();
-      firecentToast(t("updatedToast"));
+      firecentToast(
+        result.backToManual ? t("backToManualToast") : t("updatedToast"),
+      );
     },
+    onError: () => firecentToast(t("errorToast")),
   });
 
   const deleteMutation = trpc.recurring.delete.useMutation({
@@ -179,15 +177,15 @@ export function RecurringView() {
       setSelectedId(null);
       firecentToast(t("deletedToast"));
     },
+    onError: () => firecentToast(t("errorToast")),
   });
 
-  type RecItem = NonNullable<typeof data>["items"][number];
-
-  const renderRow = (item: RecItem) => (
-    <div
+  const renderRow = (item: RecurringItem) => (
+    <button
       key={item.id}
-      onClick={() => setSelectedId(item.id)}
-      className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-accent/50"
+      type="button"
+      onClick={() => openDetail(item.id)}
+      className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent"
     >
       <div className="flex min-w-0 items-center gap-3">
         <CategoryIcon
@@ -201,7 +199,7 @@ export function RecurringView() {
           </p>
           <p className="truncate text-[12px] text-muted-foreground">
             {formatScheduleLabel(item, t)} · {item.accountName}
-            {item.nextDate ? ` · ${item.nextDate}` : ""}
+            {item.nextDate ? ` · ${formatDay(locale, item.nextDate)}` : ""}
           </p>
         </div>
       </div>
@@ -222,7 +220,7 @@ export function RecurringView() {
               : t(`mode.${item.mode}`)}
         </span>
       </div>
-    </div>
+    </button>
   );
 
   const upcomingContent = data && (
@@ -230,47 +228,68 @@ export function RecurringView() {
       {data.needsYou.length > 0 && (
         <section className="flex flex-col gap-2">
           <SectionHeader title={t("needsYou")} />
-          {data.needsYou.map((item) => (
-            <Card
-              key={item.id}
-              variant="plain"
-              className="flex flex-col gap-3 border-warning/40 p-4"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[15px] font-semibold">{item.name}</p>
-                  <p className="text-[13px] text-muted-foreground">
-                    {item.accountName} ·{" "}
-                    {formatMoneyText(locale, item.amount, item.currency, {
-                      tone: "plain",
-                      approx: item.isEstimate,
-                    })}
-                  </p>
+          {data.needsYou.map((item) => {
+            const lateDays = Math.abs(item.dueInDays ?? 0);
+            return (
+              <Card
+                key={item.id}
+                variant="plain"
+                className="flex flex-col gap-3 border-warning/40 p-4"
+              >
+                <button
+                  type="button"
+                  onClick={() => openDetail(item.id)}
+                  className="flex w-full items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <CategoryIcon
+                    icon={item.category?.icon}
+                    color={item.category?.color}
+                    size="md"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold">
+                      {item.name}
+                    </span>
+                    <span className="block truncate text-[12px] text-muted-foreground">
+                      {item.accountName}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="num text-[16px] font-semibold">
+                      {formatMoneyText(locale, item.amount, item.currency, {
+                        tone: "plain",
+                        approx: item.isEstimate,
+                      })}
+                    </span>
+                    <Badge variant="warning">
+                      {lateDays === 0
+                        ? t("dueNow")
+                        : t("overdueDays", { days: String(lateDays) })}
+                    </Badge>
+                  </span>
+                </button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="touch"
+                    onClick={() => setConfirmId(item.id)}
+                    className="flex-1"
+                  >
+                    <Check className="size-4" aria-hidden />
+                    <span>{t("confirm")}</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="touch"
+                    disabled={skipMutation.isPending}
+                    onClick={() => skipMutation.mutate({ id: item.id })}
+                  >
+                    <SkipForward className="size-4" aria-hidden />
+                    <span>{t("skip")}</span>
+                  </Button>
                 </div>
-                <Badge variant="warning">{t("dueNow")}</Badge>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="touch"
-                  disabled={confirmMutation.isPending}
-                  onClick={() => confirmMutation.mutate({ id: item.id })}
-                  className="flex-1"
-                >
-                  <Check className="size-4" aria-hidden />
-                  <span>{t("confirm")}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="touch"
-                  disabled={skipMutation.isPending}
-                  onClick={() => skipMutation.mutate({ id: item.id })}
-                >
-                  <SkipForward className="size-4" aria-hidden />
-                  <span>{t("skip")}</span>
-                </Button>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </section>
       )}
 
@@ -306,6 +325,8 @@ export function RecurringView() {
       </Card>
     </section>
   );
+
+  const historyContent = <RecurringHistory onSelect={openDetail} />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -388,14 +409,39 @@ export function RecurringView() {
                 <ToggleGroupItem value="all" className="flex-1">
                   {t("tabs.all")}
                 </ToggleGroupItem>
+                <ToggleGroupItem value="history" className="flex-1">
+                  {t("tabs.history")}
+                </ToggleGroupItem>
               </ToggleGroup>
-              {tab === "upcoming" ? upcomingContent : allContent}
+              {tab === "upcoming"
+                ? upcomingContent
+                : tab === "all"
+                  ? allContent
+                  : historyContent}
             </div>
 
             {/* Desktop 2-col */}
             <div className="hidden gap-6 lg:grid lg:grid-cols-12 lg:items-start">
               <div className="min-w-0 lg:col-span-5">{upcomingContent}</div>
-              <div className="min-w-0 lg:col-span-7">{allContent}</div>
+              <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
+                <ToggleGroup
+                  variant="segmented"
+                  value={[sideTab]}
+                  onValueChange={(vals) => {
+                    const next = vals[0] as "all" | "history" | undefined;
+                    if (next) setSideTab(next);
+                  }}
+                  className="w-full"
+                >
+                  <ToggleGroupItem value="all" className="flex-1">
+                    {t("tabs.all")}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="history" className="flex-1">
+                    {t("tabs.history")}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+                {sideTab === "all" ? allContent : historyContent}
+              </div>
             </div>
           </>
         )}
@@ -424,10 +470,24 @@ export function RecurringView() {
               <p className="text-[13px] text-muted-foreground">
                 {formatScheduleLabel(selected, t)}
                 {selected.nextDate
-                  ? ` · ${t("nextDate", { date: selected.nextDate })}`
+                  ? ` · ${t("nextDate", { date: formatDay(locale, selected.nextDate) })}`
                   : ""}
               </p>
             </div>
+
+            {!selected.paused && selected.nextDate && (
+              <Button
+                size="touch"
+                onClick={() => {
+                  setConfirmId(selected.id);
+                  setSelectedId(null);
+                }}
+                className="w-full"
+              >
+                <Check className="size-4" aria-hidden />
+                <span>{t("confirmNow")}</span>
+              </Button>
+            )}
 
             <div className="flex flex-col gap-2">
               <span className="text-[13px] font-medium text-muted-foreground">
@@ -446,7 +506,10 @@ export function RecurringView() {
               >
                 <ToggleGroupItem
                   value="AUTO"
-                  disabled={selected.isEstimate}
+                  disabled={
+                    selected.isEstimate ||
+                    (selected.mode !== "AUTO" && isDue(selected.nextDate))
+                  }
                   className="flex-1"
                 >
                   {t("mode.AUTO")}
@@ -458,7 +521,9 @@ export function RecurringView() {
               <p className="text-[12px] text-muted-foreground">
                 {selected.isEstimate
                   ? t("autoNeedsFixed")
-                  : selected.mode === "AUTO"
+                  : selected.mode !== "AUTO" && isDue(selected.nextDate)
+                    ? t("autoNeedsUpToDate")
+                    : selected.mode === "AUTO"
                     ? t("autoHint")
                     : t("manualHint")}
               </p>
@@ -474,25 +539,19 @@ export function RecurringView() {
               )}
               <FieldRow
                 label={t("ends")}
-                value={selected.endDate ?? t("never")}
+                value={
+                  selected.endDate
+                    ? formatDay(locale, selected.endDate)
+                    : t("never")
+                }
               />
             </div>
+
+            <RecurringHistory recurringId={selected.id} />
 
             <div className="flex flex-col gap-2">
               {!selected.paused && selected.nextDate && (
                 <>
-                  <Button
-                    size="touch"
-                    disabled={confirmMutation.isPending}
-                    onClick={() => {
-                      confirmMutation.mutate({ id: selected.id });
-                      setSelectedId(null);
-                    }}
-                    className="w-full"
-                  >
-                    <Check className="size-4" aria-hidden />
-                    <span>{t("confirmNow")}</span>
-                  </Button>
                   <Button
                     variant="outline"
                     size="touch"
@@ -533,16 +592,28 @@ export function RecurringView() {
                 variant="ghost"
                 size="touch"
                 disabled={deleteMutation.isPending}
-                onClick={() => deleteMutation.mutate({ id: selected.id })}
+                onClick={() => {
+                  if (!deleteArmed) {
+                    setDeleteArmed(true);
+                    return;
+                  }
+                  deleteMutation.mutate({ id: selected.id });
+                }}
                 className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 <Trash2 className="size-4" aria-hidden />
-                <span>{t("delete")}</span>
+                <span>{deleteArmed ? t("deleteConfirm") : t("delete")}</span>
               </Button>
             </div>
           </div>
         )}
       </ResponsiveSheet>
+
+      <ConfirmRecurringSheet
+        item={confirming}
+        onClose={() => setConfirmId(null)}
+        onConfirmed={invalidate}
+      />
 
       {/* Add Recurring Sheet */}
       <AddRecurringSheet
@@ -615,7 +686,7 @@ function AddRecurringBody({
   const [dayOfMonth, setDayOfMonth] = useState<number>(() =>
     new Date().getDate(),
   );
-  const [mode] = useState<Mode>("MANUAL");
+  const [mode, setMode] = useState<Mode>("MANUAL");
   const [startDate, setStartDate] = useState(todayStr);
   const [endDate, setEndDate] = useState<string>("");
 
@@ -753,6 +824,14 @@ function AddRecurringBody({
     }
     return picked;
   }, [typedCategories, categoryId]);
+
+  // AUTO needs a fixed amount and never writes into the past.
+  const autoBlocked = isEstimate
+    ? t("autoNeedsFixed")
+    : startDate < todayStr()
+      ? t("autoNeedsFutureStart")
+      : null;
+  const effectiveMode: Mode = autoBlocked ? "MANUAL" : mode;
 
   const parsed = Number.parseFloat(amountStr);
   const valid =
@@ -1000,7 +1079,7 @@ function AddRecurringBody({
           interval: Math.max(1, Math.min(365, interval || 1)),
           daysOfMonth:
             frequency === "MONTHLY" ? effectiveDaysOfMonth : undefined,
-          mode: isEstimate ? "MANUAL" : mode,
+          mode: effectiveMode,
           startDate,
           endDate: endDate || null,
         });
@@ -1468,8 +1547,39 @@ function AddRecurringBody({
         <Switch checked={isEstimate} onCheckedChange={setIsEstimate} />
       </div>
 
+      {/* How each occurrence gets recorded */}
+      <div className="flex flex-col gap-2">
+        <span className="text-[12px] font-medium text-muted-foreground">
+          {t("howAdded")}
+        </span>
+        <ToggleGroup
+          variant="segmented"
+          value={[effectiveMode]}
+          onValueChange={(vals) => {
+            const next = vals[0] as Mode | undefined;
+            if (next) setMode(next);
+          }}
+          className="w-full"
+        >
+          <ToggleGroupItem
+            value="AUTO"
+            disabled={autoBlocked !== null}
+            className="flex-1"
+          >
+            {t("mode.AUTO")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="MANUAL" className="flex-1">
+            {t("mode.MANUAL")}
+          </ToggleGroupItem>
+        </ToggleGroup>
+        <p className="text-[12px] text-muted-foreground">
+          {autoBlocked ??
+            (effectiveMode === "AUTO" ? t("autoHint") : t("manualHint"))}
+        </p>
+      </div>
+
       {/* Primary Save CTA (anchored to thumb zone on tall mobile drawer) */}
-      <div className="pt-1 max-lg:mt-auto">
+      <div className="sticky -bottom-5 z-10 -mx-5 -mb-5 bg-card px-5 pt-2 pb-5 max-lg:mt-auto lg:-bottom-8 lg:-mb-8 lg:pb-6">
         <Button
           type="submit"
           size="touch"

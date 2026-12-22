@@ -1,6 +1,15 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
 import { db } from "@app/db";
+import {
+  advanceDate,
+  clampDay,
+  normalizeDaysOfMonth,
+  postDueAutoRecurrings,
+  postOccurrence,
+  userToday,
+  type RecFreq,
+} from "../lib/recurring-posting";
 import { p } from "../permissions";
 import { protectedProcedure, requirePermission, router } from "../trpc";
 
@@ -14,19 +23,6 @@ function requireOrg(orgId: string | null): string {
     });
   }
   return orgId;
-}
-
-type RecFreq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
-
-function normalizeDaysOfMonth(days: number[]): number[] {
-  return [...new Set(days.filter((d) => d >= 1 && d <= 31))].sort(
-    (a, b) => a - b,
-  );
-}
-
-function clampDay(year: number, month: number, day: number): Date {
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month, Math.min(day, daysInMonth)));
 }
 
 /** First scheduled occurrence on or after `startDate`. */
@@ -50,41 +46,6 @@ function firstOccurrenceDate(
     }
   }
   return clampDay(y, m + 1, days[0]!);
-}
-
-function advanceDate(
-  from: Date,
-  frequency: RecFreq,
-  interval: number,
-  daysOfMonth: number[],
-): Date {
-  const step = Math.max(1, interval);
-  const y = from.getUTCFullYear();
-  const m = from.getUTCMonth();
-  const d = from.getUTCDate();
-
-  if (frequency === "DAILY") {
-    return new Date(Date.UTC(y, m, d + step));
-  }
-  if (frequency === "WEEKLY") {
-    return new Date(Date.UTC(y, m, d + 7 * step));
-  }
-  if (frequency === "YEARLY") {
-    return clampDay(y + step, m, d);
-  }
-  // MONTHLY (supports single day [15], end-of-month [31], and multi-day [15, 31] / [1, 15])
-  const days = normalizeDaysOfMonth(daysOfMonth);
-  const effectiveDays = days.length > 0 ? days : [d];
-  const daysInCurrent = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-
-  for (const target of effectiveDays) {
-    const actual = Math.min(target, daysInCurrent);
-    if (actual > d) {
-      return new Date(Date.UTC(y, m, actual));
-    }
-  }
-
-  return clampDay(y, m + step, effectiveDays[0]!);
 }
 
 function monthlyEquivalent(
@@ -120,6 +81,9 @@ export const recurringRouter = router({
     .query(async ({ ctx }) => {
       const orgId = requireOrg(ctx.orgId);
       const now = new Date();
+
+      // Catch-up for installs without a scheduled cron.
+      await postDueAutoRecurrings(orgId);
 
       const [templates, accounts, categories] = await Promise.all([
         db.recurring.findMany({
@@ -218,6 +182,91 @@ export const recurringRouter = router({
       };
     }),
 
+  /** Confirmed and skipped occurrences, newest first. */
+  history: protectedProcedure
+    .use(requirePermission(p.dashboard.basic))
+    .input(z.object({ id: z.number().int().positive().optional() }))
+    .query(async ({ ctx, input }) => {
+      const orgId = requireOrg(ctx.orgId);
+
+      // Deleted templates stay in the history: their records still happened.
+      const occurrences = await db.recurringOccurrence.findMany({
+        where: {
+          status: { in: ["CONFIRMED", "SKIPPED"] },
+          recurring: {
+            organizationId: orgId,
+            ...(input.id !== undefined ? { id: input.id } : {}),
+          },
+        },
+        orderBy: [{ dueDate: "desc" }, { id: "desc" }],
+        take: 60,
+        include: {
+          recurring: {
+            select: {
+              id: true,
+              name: true,
+              type: true,
+              accountId: true,
+              categoryId: true,
+            },
+          },
+        },
+      });
+
+      const recordIds = occurrences.flatMap((o) =>
+        o.recordId ? [o.recordId] : [],
+      );
+      const [records, accounts, categories] = await Promise.all([
+        db.record.findMany({
+          where: { id: { in: recordIds }, organizationId: orgId },
+          select: {
+            id: true,
+            accountId: true,
+            amount: true,
+            recordDate: true,
+            deletedAt: true,
+          },
+        }),
+        db.bankAccount.findMany({
+          where: { organizationId: orgId },
+          select: { id: true, name: true, currency: true },
+        }),
+        db.category.findMany({
+          where: { organizationId: orgId },
+          select: { id: true, icon: true, color: true },
+        }),
+      ]);
+      const recordMap = new Map(records.map((r) => [r.id, r]));
+      const accMap = new Map(accounts.map((a) => [a.id, a]));
+      const catMap = new Map(categories.map((c) => [c.id, c]));
+
+      return occurrences.map((o) => {
+        const record = o.recordId ? recordMap.get(o.recordId) : undefined;
+        const account = accMap.get(record?.accountId ?? o.recurring.accountId);
+        const status: "CONFIRMED" | "SKIPPED" | "DELETED" =
+          o.status === "SKIPPED"
+            ? "SKIPPED"
+            : !record || record.deletedAt
+              ? "DELETED"
+              : "CONFIRMED";
+        return {
+          id: o.id,
+          recurringId: o.recurring.id,
+          name: o.recurring.name,
+          type: o.recurring.type,
+          status,
+          date: (record?.recordDate ?? o.dueDate).toISOString().slice(0, 10),
+          // The record wins: it may have been edited after confirming.
+          amount: Math.abs(record?.amount ?? o.amount) / MINOR_UNIT,
+          currency: account?.currency ?? "USD",
+          accountName: account?.name ?? "Account",
+          category: o.recurring.categoryId
+            ? (catMap.get(o.recurring.categoryId) ?? null)
+            : null,
+        };
+      });
+    }),
+
   create: protectedProcedure
     .use(requirePermission(p.dashboard.basic))
     .input(
@@ -270,6 +319,13 @@ export const recurringRouter = router({
             )
           : [];
       const firstNext = firstOccurrenceDate(start, input.frequency, daysOfMonth);
+      // AUTO never writes into the past.
+      if (mode === "AUTO" && firstNext < (await userToday(userId))) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Auto can't start in the past.",
+        });
+      }
 
       const created = await db.recurring.create({
         data: {
@@ -311,6 +367,10 @@ export const recurringRouter = router({
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)
           .optional(),
+        /** Optional override: the account the money actually moved from / into */
+        accountId: z.number().int().positive().optional(),
+        /** Optional override of the destination account (transfers only) */
+        transferAccountId: z.number().int().positive().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -324,107 +384,53 @@ export const recurringRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Recurring not found" });
       }
 
-      const dueDate = rec.nextDate ?? new Date();
-      const recordDate = input.date
-        ? new Date(`${input.date}T00:00:00.000Z`)
-        : dueDate;
-      const amountMinor =
-        input.amount != null
-          ? Math.round(input.amount * MINOR_UNIT)
-          : Math.abs(rec.amount);
-      const nextDue = advanceDate(
-        dueDate,
-        rec.frequency,
-        rec.interval,
-        rec.daysOfMonth,
-      );
-      const finalNext =
-        rec.endDate && nextDue > rec.endDate ? null : nextDue;
+      const accountId = input.accountId ?? rec.accountId;
+      const transferAccountId =
+        rec.type === "TRANSFER"
+          ? (input.transferAccountId ?? rec.transferAccountId)
+          : null;
 
-      await db.$transaction(async (tx) => {
-        let createdRecordId: number;
-        if (rec.type === "TRANSFER" && rec.transferAccountId) {
-          const exit = await tx.record.create({
-            data: {
-              organizationId: orgId,
-              accountId: rec.accountId,
-              transferAccountId: rec.transferAccountId,
-              type: "TRANSFER",
-              transfer: true,
-              amount: -amountMinor,
-              note: rec.name,
-              recordDate,
-              recordTime: new Date("1970-01-01T12:00:00.000Z"),
-              recurringId: rec.id,
-              createdBy: userId,
-            },
-            select: { id: true },
-          });
-          await tx.record.create({
-            data: {
-              organizationId: orgId,
-              accountId: rec.transferAccountId,
-              transferAccountId: rec.accountId,
-              type: "TRANSFER",
-              transfer: true,
-              transferGroupId: exit.id,
-              amount: amountMinor,
-              note: rec.name,
-              recordDate,
-              recordTime: new Date("1970-01-01T12:00:00.000Z"),
-              recurringId: rec.id,
-              createdBy: userId,
-            },
-          });
-          await tx.record.update({
-            where: { id: exit.id },
-            data: { transferGroupId: exit.id },
-          });
-          createdRecordId = exit.id;
-        } else {
-          const created = await tx.record.create({
-            data: {
-              organizationId: orgId,
-              accountId: rec.accountId,
-              categoryId: rec.categoryId,
-              type: rec.type,
-              amount: rec.type === "EXPENSE" ? -amountMinor : amountMinor,
-              note: rec.name,
-              recordDate,
-              recordTime: new Date("1970-01-01T12:00:00.000Z"),
-              recurringId: rec.id,
-              createdBy: userId,
-            },
-            select: { id: true },
-          });
-          createdRecordId = created.id;
+      // Overrides must belong to the org and keep the template's currency,
+      // because the amount is expressed in it.
+      if (
+        input.accountId !== undefined ||
+        input.transferAccountId !== undefined
+      ) {
+        const ids = [rec.accountId, accountId];
+        if (transferAccountId) ids.push(transferAccountId);
+        const found = await db.bankAccount.findMany({
+          where: { id: { in: ids }, organizationId: orgId },
+          select: { id: true, currency: true, deletedAt: true },
+        });
+        const byId = new Map(found.map((a) => [a.id, a]));
+        const currency = byId.get(rec.accountId)?.currency;
+        const chosen = transferAccountId
+          ? [accountId, transferAccountId]
+          : [accountId];
+        const invalid = chosen.some((id) => {
+          const acc = byId.get(id);
+          return !acc || acc.deletedAt || acc.currency !== currency;
+        });
+        if (invalid || accountId === transferAccountId) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid account" });
         }
+      }
 
-        await tx.recurringOccurrence.upsert({
-          where: { recurringId_dueDate: { recurringId: rec.id, dueDate } },
-          create: {
-            recurringId: rec.id,
-            dueDate,
-            amount: amountMinor,
-            status: "CONFIRMED",
-            recordId: createdRecordId,
-            decidedBy: userId,
-            decidedAt: new Date(),
-          },
-          update: {
-            amount: amountMinor,
-            status: "CONFIRMED",
-            recordId: createdRecordId,
-            decidedBy: userId,
-            decidedAt: new Date(),
-          },
-        });
-
-        await tx.recurring.update({
-          where: { id: rec.id },
-          data: { nextDate: finalNext, updatedBy: userId },
-        });
+      const posted = await postOccurrence(rec, {
+        amountMinor:
+          input.amount != null
+            ? Math.round(input.amount * MINOR_UNIT)
+            : Math.abs(rec.amount),
+        recordDate: input.date
+          ? new Date(`${input.date}T00:00:00.000Z`)
+          : (rec.nextDate ?? new Date()),
+        accountId,
+        transferAccountId,
+        userId,
       });
+      if (!posted) {
+        throw new TRPCError({ code: "CONFLICT", message: "Already recorded" });
+      }
 
       return { id: rec.id };
     }),
@@ -507,10 +513,27 @@ export const recurringRouter = router({
         });
       }
 
+      const today = await userToday(userId);
+      const next = rec.nextDate;
+      // Turning AUTO on must not record anything that is already due.
+      if (input.mode === "AUTO" && rec.mode !== "AUTO" && next && next <= today) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Confirm or skip what is due first.",
+        });
+      }
+      // Resuming with missed dates goes back to MANUAL instead of backfilling.
+      const backToManual =
+        input.paused === false &&
+        rec.mode === "AUTO" &&
+        next !== null &&
+        next < today;
+
       await db.recurring.update({
         where: { id: rec.id },
         data: {
           ...(input.mode !== undefined ? { mode: input.mode } : {}),
+          ...(backToManual ? { mode: "MANUAL" as const } : {}),
           ...(input.paused !== undefined
             ? { pausedAt: input.paused ? new Date() : null }
             : {}),
@@ -520,7 +543,7 @@ export const recurringRouter = router({
           updatedBy: userId,
         },
       });
-      return { id: rec.id };
+      return { id: rec.id, backToManual };
     }),
 
   delete: protectedProcedure
