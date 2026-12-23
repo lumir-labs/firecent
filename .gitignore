@@ -62,3 +62,6 @@ packages/lib/src/messages/*.d.json.ts
 # Local editor tooling and discarded prototype
 .claude/
 /fable/
+
+# Local data backups (migration undo files)
+/.backups/
