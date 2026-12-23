@@ -1639,49 +1639,213 @@
     "title": "Análisis",
     "retry": "Intentar de nuevo",
     "emptyTitle": "Aún no hay suficiente historial",
-    "emptyBody": "Las gráficas aparecen cuando registras movimientos en este Space.",
-    "nothingInPeriod": "Nada en este periodo.",
+    "emptyBody": "El análisis aparece cuando registras movimientos en este Space.",
     "viewAsTable": "Ver como tabla",
     "viewAsChart": "Ver como gráfica",
-    "periods": {
-      "1m": "Mes",
-      "3m": "3M",
-      "6m": "6M",
-      "12m": "Año"
-    },
     "nature": {
       "DEBO": "Debo",
       "NECESITO": "Necesito",
       "QUIERO": "Quiero"
     },
-    "table": {
+    "period": {
+      "previous": "Periodo anterior",
+      "next": "Periodo siguiente",
+      "earlier": "Ver anteriores",
+      "later": "Ver siguientes",
+      "units": {
+        "week": "Semana",
+        "month": "Mes",
+        "year": "Año",
+        "custom": "Rango"
+      },
+      "from": "Desde",
+      "to": "Hasta",
+      "apply": "Aplicar",
+      "invalid": "Elige un rango de hasta un año."
+    },
+    "today": {
+      "needMonth": "Hace falta al menos un mes completo de movimientos.",
+      "findings": "En qué fijarte este mes",
+      "level": {
+        "good": "Bien",
+        "watch": "Atención",
+        "bad": "Crítico"
+      },
+      "margin": {
+        "question": "¿Te sobra dinero al mes?",
+        "kept": "Sobran {amount}",
+        "short": "Faltan {amount}",
+        "body": "{months, plural, one {El último mes completo} other {Promedio de los últimos # meses completos}}: entran {income} y salen {spending}."
+      },
+      "cushion": {
+        "question": "¿Cuánto aguantas sin ingresos?",
+        "days": "{days, plural, one {# día} other {# días}}",
+        "body": "Tienes {liquid} disponibles y gastas {spending} al mes."
+      },
+      "debt": {
+        "question": "¿Cuánto te cuesta la deuda?",
+        "perMonth": "{amount} al mes",
+        "none": "No debes nada en tarjetas.",
+        "body": "Es el interés estimado sobre {total} en tarjetas si no pagas el total.",
+        "paid": "En promedio ya pagas {amount} al mes en intereses y comisiones.",
+        "missingRate": "Falta la tasa de alguna tarjeta, así que puede ser más."
+      },
+      "finding": {
+        "gap": {
+          "title": "Vas a cerrar el mes con {gap} menos de lo que entró",
+          "body": "Entraron {income}, llevas {spent} gastados y el cierre esperado es {expected}."
+        },
+        "interest": {
+          "title": "Los intereses de tus tarjetas suman {yearly} al año",
+          "body": "La más cara es {card}, con {rate}% anual: cada dólar que le abonas es el que más interés te evita."
+        },
+        "habit": {
+          "title": "{name}: {count} compras en 90 días",
+          "body": "Suman {spent}. A este ritmo son {yearly} al año."
+        },
+        "up": {
+          "title": "{category}: {delta} más de lo usual"
+        },
+        "down": {
+          "title": "{category}: {delta} menos de lo usual"
+        },
+        "compare": "Llevas {now}; a esta altura del mes sueles llevar {usual}.",
+        "driver": "El cambio viene sobre todo de {name}."
+      }
+    },
+    "pace": {
+      "question": "¿Voy gastando más o menos que antes?",
+      "spent": "Gastaste {amount}.",
+      "more": "{open, select, true {Llevas {amount} gastados, {diff} más que a esta altura del periodo anterior.} other {Gastaste {amount}, {diff} más que en el periodo anterior.}}",
+      "less": "{open, select, true {Llevas {amount} gastados, {diff} menos que a esta altura del periodo anterior.} other {Gastaste {amount}, {diff} menos que en el periodo anterior.}}",
+      "current": "Este periodo",
+      "previous": "Periodo anterior",
+      "yearAgo": "Hace un año",
+      "date": "Fecha",
+      "in": "Entró",
+      "out": "Salió",
+      "net": "Quedó",
+      "forecast": "Gasto esperado al cierre",
+      "notEarned": "{amount} son reembolsos o préstamos",
+      "usual": "Lo usual: {amount}",
+      "rate": "{pct}% de lo que entró",
+      "forecastRange": "Entre {low} y {high}",
+      "forecastHow": "El cierre suma lo que ya gastaste y lo que sueles gastar en los días que faltan, según los últimos {periods} periodos.",
+      "mode": {
+        "out": "Gastos",
+        "in": "Ingresos",
+        "net": "Neto"
+      }
+    },
+    "categories": {
+      "question": "¿En qué se va y qué puedo recortar?",
+      "answer": "{amount} ({pct}%) fueron gustos: es lo más fácil de ajustar.",
+      "nothing": "No hay gastos en este periodo.",
+      "uncategorized": "Sin categoría",
+      "same": "Igual que lo usual",
+      "above": "{amount} sobre lo usual",
+      "below": "{amount} bajo lo usual",
+      "count": "{count, plural, one {# movimiento} other {# movimientos}}",
+      "see": "{count, plural, =0 {Ver movimientos} one {Ver # movimiento} other {Ver # movimientos}}",
+      "mark": "{open, select, true {La marca vertical es lo usual a esta altura} other {La marca vertical es lo usual}}: promedio de {periods, plural, one {# periodo anterior} other {# periodos anteriores}}.",
+      "showAll": "Ver las {count} categorías",
+      "showLess": "Ver menos"
+    },
+    "calendar": {
+      "question": "¿Qué días gasto más en {month}?",
+      "answer": "Un día de gasto normal son {typical}. {free} de {days} días sin gastar.",
+      "nothing": "No hay gastos este mes.",
+      "less": "Menos",
+      "more": "Más",
+      "top": "Día más caro: {date}, {amount}"
+    },
+    "flow": {
+      "question": "¿Me alcanza mes a mes?",
+      "answer": "{red, plural, =0 {Ningún mes cerró en rojo de los últimos {total}.} one {# de los últimos {total} meses cerró en rojo.} other {# de los últimos {total} meses cerraron en rojo.}}",
+      "nothing": "Aún no hay un mes completo.",
       "month": "Mes",
       "in": "Entró",
       "out": "Salió",
-      "net": "Neto",
-      "balance": "Balance"
+      "net": "Quedó",
+      "average": "Gasto promedio {amount}"
     },
-    "card1": {
-      "question": "¿Guardamos más de lo que gastamos?",
-      "kept": "Guardaste {amount} este mes, {pct}% de lo que entró.",
-      "spentMore": "Gastaste {amount} más de lo que entró este mes."
+    "worth": {
+      "question": "¿Tengo más o debo más que antes?",
+      "better": "Estás {amount} mejor que al cierre de {month}.",
+      "worse": "Estás {amount} peor que al cierre de {month}.",
+      "nothing": "Aún no hay meses para comparar.",
+      "month": "Mes",
+      "own": "Tienes",
+      "owe": "Debes en tarjetas",
+      "net": "Neto"
     },
-    "card2": {
-      "question": "¿A dónde se va el dinero?",
-      "summary": "Debo {owe}%, Necesito {need}%, Quiero {want}% este mes."
+    "tabs": {
+      "today": "Hoy",
+      "outlook": "Lo que viene",
+      "period": "Periodos",
+      "cards": "Tarjetas"
     },
-    "card3": {
-      "question": "¿Qué cambió desde el mes pasado?",
-      "moreThanLast": "{amount} más que en este punto del mes pasado.",
-      "lessThanLast": "{amount} menos que en este punto del mes pasado.",
-      "categories": "Categorías",
-      "merchants": "Comercios",
-      "comparedTo": "Comparado del día 1 al {day} del mes pasado."
+    "biggest": {
+      "question": "¿Qué gastos pesaron más?",
+      "answer": "{count, plural, one {Un solo gasto es} other {# gastos son}} el {pct}% de todo lo que salió.",
+      "noName": "Sin nombre"
     },
-    "card4": {
-      "question": "¿Está creciendo el total?",
-      "up": "Subió {amount} en este periodo.",
-      "down": "Bajó {amount} en este periodo."
+    "outlook": {
+      "question": "¿Me alcanza para lo que viene?",
+      "short": "Te quedas sin dinero el {date}. Llegarían a faltarte {amount}.",
+      "enough": "Sí. Tu punto más bajo será {amount}, el {date}.",
+      "balance": "Dinero disponible",
+      "date": "Fecha",
+      "have": "Tienes hoy",
+      "scheduledIn": "Entra programado",
+      "scheduledOut": "Pagos programados",
+      "everyday": "Gasto del día a día",
+      "cardMode": "Pago de tarjetas",
+      "payMinimum": "Pago mínimo",
+      "payFull": "Pago total",
+      "how": "Parte de lo que tienes hoy en cuentas y efectivo, resta los pagos programados y {daily} diarios de gasto habitual (promedio de los últimos 3 meses).",
+      "incomeNote": "Solo cuenta ingresos programados ({scheduled}), pero sueles recibir {usual} al mes: agrega tu salario para que la proyección sea real.",
+      "addIncome": "Agregar ingreso",
+      "list": "Próximos {days} días",
+      "nothing": "No hay pagos programados.",
+      "late": "Vencido desde el {date}",
+      "lateIncome": "Esperado el {date}, sin confirmar: no se cuenta",
+      "fullIs": "total {amount}",
+      "minimumIs": "mínimo {amount}",
+      "enoughMinimum": "Alcanza solo si pagas el mínimo de las tarjetas. Tu punto más bajo será {amount}, el {date}.",
+      "toCards": "Además, a tu ritmo cargarías unos {amount} a tarjetas en {days} días. No sale de este dinero, pero se suma a tu deuda.",
+      "onCard": "se carga a {card}, no se resta aquí",
+      "covered": "Cubierto"
+    },
+    "cards": {
+      "emptyTitle": "No tienes tarjetas",
+      "emptyBody": "Agrega una tarjeta de crédito para ver su uso y planear los pagos.",
+      "useQuestion": "¿Cuánto de mi crédito estoy usando?",
+      "useAnswer": "Usas el {pct}% de tu crédito: {debt} de {limit}.",
+      "noLimit": "Debes {debt} en tarjetas.",
+      "first": "Paga primero",
+      "ofLimit": "{pct}% de {limit}",
+      "limitMissing": "Sin límite registrado",
+      "rate": "{rate}% anual · {interest} al mes",
+      "rateMissing": "Sin tasa registrada",
+      "mark": "La marca señala el 30% del límite, el uso que se suele recomendar no pasar. Van de la tasa más alta a la más baja.",
+      "planQuestion": "¿Cuándo termino de pagar?",
+      "planAnswer": "Pagando {monthly} al mes terminas en {time}.",
+      "planNever": "Con {monthly} al mes la deuda no baja.",
+      "monthly": "Pago mensual entre todas",
+      "minimum": "Mínimo hoy: {amount}",
+      "time": "Tiempo",
+      "interest": "Intereses",
+      "onlyMinimums": "Solo pagos mínimos",
+      "never": "Nunca",
+      "withPlan": "{monthly} al mes",
+      "saves": "Te ahorras {amount} en intereses frente a pagar solo mínimos.",
+      "order": "Orden en que quedan en cero",
+      "paidIn": "en {time}",
+      "how": "Paga el mínimo de todas y pone el resto en la de tasa más alta. Supone que no haces compras nuevas y que la tasa no cambia; es una estimación.",
+      "howMissing": "Las tarjetas sin tasa se calculan sin interés.",
+      "years": "{count, plural, one {# año} other {# años}}",
+      "months": "{count, plural, one {# mes} other {# meses}}"
     }
   },
   "Recurring": {

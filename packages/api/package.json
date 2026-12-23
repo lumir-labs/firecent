@@ -14,7 +14,8 @@
     "./assistant-types": "./src/assistant/types.ts",
     "./assistant": "./src/assistant/orchestrator.ts",
     "./push-notifications": "./src/lib/push-notifications.ts",
-    "./recurring-posting": "./src/lib/recurring-posting.ts"
+    "./recurring-posting": "./src/lib/recurring-posting.ts",
+    "./planning": "./src/lib/planning.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

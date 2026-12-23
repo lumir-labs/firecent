@@ -255,7 +255,7 @@ export function StatementReviewSheet({
         utils.records.list.invalidate(),
         utils.records.monthSummary.invalidate(),
         utils.dashboard.invalidate(),
-        utils.analytics.overview.invalidate(),
+        utils.analytics.invalidate(),
         utils.budgets.invalidate(),
       ]);
       toast.success(

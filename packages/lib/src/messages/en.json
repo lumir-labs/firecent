@@ -1639,49 +1639,213 @@
     "title": "Analytics",
     "retry": "Try again",
     "emptyTitle": "Not enough history yet",
-    "emptyBody": "Charts appear once you have transactions in this space.",
-    "nothingInPeriod": "Nothing in this period.",
+    "emptyBody": "Analytics appear once you have transactions in this space.",
     "viewAsTable": "View as table",
     "viewAsChart": "View as chart",
-    "periods": {
-      "1m": "Month",
-      "3m": "3M",
-      "6m": "6M",
-      "12m": "Year"
-    },
     "nature": {
       "DEBO": "Owe",
       "NECESITO": "Need",
       "QUIERO": "Want"
     },
-    "table": {
+    "period": {
+      "previous": "Previous period",
+      "next": "Next period",
+      "earlier": "Show earlier",
+      "later": "Show later",
+      "units": {
+        "week": "Week",
+        "month": "Month",
+        "year": "Year",
+        "custom": "Range"
+      },
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "invalid": "Pick a range of up to one year."
+    },
+    "today": {
+      "needMonth": "Needs at least one full month of transactions.",
+      "findings": "Worth a look this month",
+      "level": {
+        "good": "Good",
+        "watch": "Watch",
+        "bad": "Critical"
+      },
+      "margin": {
+        "question": "Is there money left each month?",
+        "kept": "{amount} left",
+        "short": "{amount} short",
+        "body": "{months, plural, one {Last full month} other {Average of the last # full months}}: {income} comes in and {spending} goes out."
+      },
+      "cushion": {
+        "question": "How long could you go without income?",
+        "days": "{days, plural, one {# day} other {# days}}",
+        "body": "You have {liquid} available and spend {spending} a month."
+      },
+      "debt": {
+        "question": "What does your debt cost?",
+        "perMonth": "{amount} a month",
+        "none": "You owe nothing on cards.",
+        "body": "Estimated interest on {total} in card debt if you don't pay in full.",
+        "paid": "On average you already pay {amount} a month in interest and fees.",
+        "missingRate": "A card has no rate set, so it could be more."
+      },
+      "finding": {
+        "gap": {
+          "title": "You're set to end the month {gap} below what came in",
+          "body": "{income} came in, you've spent {spent} and the expected close is {expected}."
+        },
+        "interest": {
+          "title": "Your card interest adds up to {yearly} a year",
+          "body": "The most expensive is {card}, at {rate}% a year: a dollar paid there avoids the most interest."
+        },
+        "habit": {
+          "title": "{name}: {count} purchases in 90 days",
+          "body": "They add up to {spent}. At this pace that's {yearly} a year."
+        },
+        "up": {
+          "title": "{category}: {delta} more than usual"
+        },
+        "down": {
+          "title": "{category}: {delta} less than usual"
+        },
+        "compare": "You're at {now}; by this point of the month you're usually at {usual}.",
+        "driver": "Most of the change comes from {name}."
+      }
+    },
+    "pace": {
+      "question": "Am I spending more or less than before?",
+      "spent": "You spent {amount}.",
+      "more": "{open, select, true {You've spent {amount}, {diff} more than at this point of the previous period.} other {You spent {amount}, {diff} more than in the previous period.}}",
+      "less": "{open, select, true {You've spent {amount}, {diff} less than at this point of the previous period.} other {You spent {amount}, {diff} less than in the previous period.}}",
+      "current": "This period",
+      "previous": "Previous period",
+      "yearAgo": "A year ago",
+      "date": "Date",
+      "in": "In",
+      "out": "Out",
+      "net": "Left",
+      "forecast": "Expected spending at close",
+      "notEarned": "{amount} is refunds or loans",
+      "usual": "Usual: {amount}",
+      "rate": "{pct}% of what came in",
+      "forecastRange": "Between {low} and {high}",
+      "forecastHow": "The close adds what you've spent to what you usually spend on the days left, based on the last {periods} periods.",
+      "mode": {
+        "out": "Spending",
+        "in": "Income",
+        "net": "Net"
+      }
+    },
+    "categories": {
+      "question": "Where does it go and what can I cut?",
+      "answer": "{amount} ({pct}%) went to wants: the easiest part to adjust.",
+      "nothing": "No spending in this period.",
+      "uncategorized": "Uncategorized",
+      "same": "Same as usual",
+      "above": "{amount} above usual",
+      "below": "{amount} below usual",
+      "count": "{count, plural, one {# transaction} other {# transactions}}",
+      "see": "{count, plural, =0 {See transactions} one {See # transaction} other {See # transactions}}",
+      "mark": "{open, select, true {The vertical mark is the usual by this point} other {The vertical mark is the usual}}: average of {periods, plural, one {# earlier period} other {# earlier periods}}.",
+      "showAll": "See all {count} categories",
+      "showLess": "Show less"
+    },
+    "calendar": {
+      "question": "Which days do I spend most in {month}?",
+      "answer": "A normal spending day is {typical}. {free} of {days} days with no spending.",
+      "nothing": "No spending this month.",
+      "less": "Less",
+      "more": "More",
+      "top": "Most expensive day: {date}, {amount}"
+    },
+    "flow": {
+      "question": "Do I make it month to month?",
+      "answer": "{red, plural, =0 {None of the last {total} months ended in the red.} one {# of the last {total} months ended in the red.} other {# of the last {total} months ended in the red.}}",
+      "nothing": "No full month yet.",
       "month": "Month",
       "in": "In",
       "out": "Out",
-      "net": "Net",
-      "balance": "Balance"
+      "net": "Left",
+      "average": "Average spending {amount}"
     },
-    "card1": {
-      "question": "Are we keeping more than we spend?",
-      "kept": "You kept {amount} so far this month, {pct}% of what came in.",
-      "spentMore": "You spent {amount} more than came in so far this month."
+    "worth": {
+      "question": "Do I have more or owe more than before?",
+      "better": "You're {amount} better off than at the close of {month}.",
+      "worse": "You're {amount} worse off than at the close of {month}.",
+      "nothing": "No months to compare yet.",
+      "month": "Month",
+      "own": "You have",
+      "owe": "You owe on cards",
+      "net": "Net"
     },
-    "card2": {
-      "question": "Where does it go?",
-      "summary": "Owe {owe}%, Need {need}%, Want {want}% this month."
+    "tabs": {
+      "today": "Today",
+      "outlook": "Ahead",
+      "period": "Periods",
+      "cards": "Cards"
     },
-    "card3": {
-      "question": "What changed since last month?",
-      "moreThanLast": "{amount} more than at this point last month.",
-      "lessThanLast": "{amount} less than at this point last month.",
-      "categories": "Categories",
-      "merchants": "Merchants",
-      "comparedTo": "Compared with day 1 to {day} of last month."
+    "biggest": {
+      "question": "Which expenses weighed most?",
+      "answer": "{count, plural, one {A single expense is} other {# expenses are}} {pct}% of everything that went out.",
+      "noName": "No name"
     },
-    "card4": {
-      "question": "Is the total growing?",
-      "up": "Up {amount} over this period.",
-      "down": "Down {amount} over this period."
+    "outlook": {
+      "question": "Will I have enough for what's ahead?",
+      "short": "You run out of money on {date}. You could end up {amount} short.",
+      "enough": "Yes. Your lowest point will be {amount}, on {date}.",
+      "balance": "Available money",
+      "date": "Date",
+      "have": "You have today",
+      "scheduledIn": "Scheduled income",
+      "scheduledOut": "Scheduled payments",
+      "everyday": "Everyday spending",
+      "cardMode": "Card payments",
+      "payMinimum": "Pay minimum",
+      "payFull": "Pay in full",
+      "how": "Starts from what you have today in accounts and cash, then takes away scheduled payments and {daily} a day of usual spending (average of the last 3 months).",
+      "incomeNote": "Only scheduled income counts ({scheduled}), but you usually receive {usual} a month: add your salary to make the projection real.",
+      "addIncome": "Add income",
+      "list": "Next {days} days",
+      "nothing": "No scheduled payments.",
+      "late": "Overdue since {date}",
+      "lateIncome": "Expected {date}, not confirmed: not counted",
+      "fullIs": "full {amount}",
+      "minimumIs": "minimum {amount}",
+      "enoughMinimum": "It lasts only if you pay the card minimums. Your lowest point will be {amount}, on {date}.",
+      "toCards": "On top of that, at your pace you'd charge about {amount} to cards in {days} days. It doesn't leave this money, but it adds to your debt.",
+      "onCard": "charged to {card}, not taken away here",
+      "covered": "Covered"
+    },
+    "cards": {
+      "emptyTitle": "You have no cards",
+      "emptyBody": "Add a credit card to see its use and plan payments.",
+      "useQuestion": "How much of my credit am I using?",
+      "useAnswer": "You use {pct}% of your credit: {debt} of {limit}.",
+      "noLimit": "You owe {debt} on cards.",
+      "first": "Pay first",
+      "ofLimit": "{pct}% of {limit}",
+      "limitMissing": "No limit set",
+      "rate": "{rate}% a year · {interest} a month",
+      "rateMissing": "No rate set",
+      "mark": "The mark is 30% of the limit, the use usually advised not to exceed. Sorted from the highest rate to the lowest.",
+      "planQuestion": "When will I be done paying?",
+      "planAnswer": "Paying {monthly} a month, you're done in {time}.",
+      "planNever": "At {monthly} a month the debt doesn't go down.",
+      "monthly": "Monthly payment across all",
+      "minimum": "Minimum today: {amount}",
+      "time": "Time",
+      "interest": "Interest",
+      "onlyMinimums": "Minimum payments only",
+      "never": "Never",
+      "withPlan": "{monthly} a month",
+      "saves": "You save {amount} in interest compared with paying only minimums.",
+      "order": "Order in which they reach zero",
+      "paidIn": "in {time}",
+      "how": "Pays every minimum and puts the rest on the highest rate. Assumes no new purchases and a fixed rate; it is an estimate.",
+      "howMissing": "Cards without a rate are computed with no interest.",
+      "years": "{count, plural, one {# year} other {# years}}",
+      "months": "{count, plural, one {# month} other {# months}}"
     }
   },
   "Recurring": {
