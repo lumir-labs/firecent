@@ -56,6 +56,13 @@ const MINOR_UNIT = 100;
 
 type FilterTab = "all" | "new" | "duplicates" | "transfers" | "uncategorized";
 
+/** "2,013.03", "$2013.03" or "2013,03" in minor units. */
+function parseTypedMinor(text: string): number | null {
+  const s = text.replace(/[^\d.,-]/g, "").replace(/,(\d{1,2})$/, ".$1");
+  const n = Number(s.replace(/,/g, ""));
+  return /\d/.test(s) && Number.isFinite(n) ? Math.round(n * MINOR_UNIT) : null;
+}
+
 export type StatementReviewSheetProps = {
   proposalId: string | null;
   onClose: () => void;
@@ -180,10 +187,28 @@ export function StatementReviewSheet({
   const activeInspectRecordId = open ? inspectRecordId : null;
 
   const baseSummary = query.data?.summary ?? null;
+
+  // Without a balance in the statement, the user can type the bank's to compare.
+  const [typed, setTyped] = useState<{ proposalId: string; text: string } | null>(
+    null,
+  );
+  const typedText = typed && typed.proposalId === proposalId ? typed.text : "";
+  const asksBalance =
+    baseSummary != null && baseSummary.statementClosingBalanceMinor == null;
+  const isCard = baseSummary?.accountType === "CREDIT_CARD";
+  const typedRaw = parseTypedMinor(typedText);
+  // On a card, people write what they owe as a positive number.
+  const typedMinor =
+    typedRaw != null && isCard && typedRaw > 0 ? -typedRaw : typedRaw;
   const liveSummary = useMemo(() => {
     if (!baseSummary) return null;
-    return recomputeReconciliationSummary(baseSummary, rows);
-  }, [baseSummary, rows]);
+    return recomputeReconciliationSummary(
+      asksBalance
+        ? { ...baseSummary, statementClosingBalanceMinor: typedMinor }
+        : baseSummary,
+      rows,
+    );
+  }, [baseSummary, rows, asksBalance, typedMinor]);
 
   const runningBalances = useMemo(
     () =>
@@ -533,13 +558,17 @@ export function StatementReviewSheet({
               {(
                 [
                   [
-                    t("blocks.dbBalance"),
+                    t("review.nowBalance"),
                     liveSummary.dbBalanceAtPeriodEndMinor,
                     "",
                   ],
-                  [t("review.selectedDelta"), liveSummary.selectedDeltaMinor, ""],
                   [
-                    t("blocks.projectedBalance"),
+                    t("review.toImport", { count: String(selectedCount) }),
+                    liveSummary.selectedDeltaMinor,
+                    "",
+                  ],
+                  [
+                    t("review.afterImport"),
                     liveSummary.projectedBalanceMinor,
                     isMatched ? "text-positive" : isGap ? "text-warning" : "",
                   ],
@@ -554,7 +583,14 @@ export function StatementReviewSheet({
                     : []),
                 ] as const
               ).map(([label, minor, tone], i) => (
-                <div key={label} className="min-w-0 bg-card px-2 py-2">
+                <div
+                  key={label}
+                  className={cn(
+                    "min-w-0 px-2 py-2",
+                    // What the account will be is what matters here.
+                    i === 2 ? "bg-accent" : "bg-card",
+                  )}
+                >
                   <span className="block truncate text-[11px] text-muted-foreground">
                     {label}
                   </span>
@@ -571,11 +607,33 @@ export function StatementReviewSheet({
                               : ("EXPENSE" as const),
                         }
                       : {})}
-                    className={cn("text-[13px]", tone)}
+                    className={cn(i === 2 ? "text-[15px]" : "text-[13px]", tone)}
                   />
                 </div>
               ))}
             </div>
+
+            {asksBalance && !isReadOnly && (
+              <label className="flex flex-col gap-2 rounded-xl border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium text-foreground">
+                    {t("review.askBalance")}
+                  </span>
+                  <span className="block text-[12px] text-muted-foreground">
+                    {t(isCard ? "review.askBalanceCard" : "review.askBalanceHint")}
+                  </span>
+                </span>
+                <Input
+                  inputMode="decimal"
+                  value={typedText}
+                  onChange={(e) =>
+                    proposalId && setTyped({ proposalId, text: e.target.value })
+                  }
+                  placeholder="0.00"
+                  className="num h-11 text-base sm:h-9 sm:w-36 sm:text-right sm:text-[13px]"
+                />
+              </label>
+            )}
 
             {badReading && !isReadOnly && (
               <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-[12px]">
@@ -606,7 +664,21 @@ export function StatementReviewSheet({
             {isMatched && (
               <div className="flex items-center gap-2 rounded-xl bg-positive/10 px-3 py-2 text-[12px] font-medium text-positive">
                 <CheckCircle2 className="size-4 shrink-0" />
-                <span>{t("review.balanceExactMatch")}</span>
+                <span>
+                  {t(
+                    isReadOnly
+                      ? "review.balanceExactMatch"
+                      : "review.matchAfterImport",
+                    {
+                      balance: formatMoneyText(
+                        locale,
+                        liveSummary.projectedBalanceMinor / MINOR_UNIT,
+                        currency,
+                        { tone: "plain" },
+                      ),
+                    },
+                  )}
+                </span>
               </div>
             )}
 
@@ -636,7 +708,11 @@ export function StatementReviewSheet({
                             date: formatDay(locale, gapCause.record.date),
                             rowDate: formatDay(locale, gapCause.rowDate),
                           })
-                        : t("review.balanceGapHint")}
+                        : t(
+                            asksBalance
+                              ? "review.balanceGapTyped"
+                              : "review.balanceGapHint",
+                          )}
                     </p>
                   </div>
                 </div>
@@ -663,7 +739,9 @@ export function StatementReviewSheet({
                     </Button>
                   </div>
                 )}
-                {!isReadOnly && (!gapCause || includeAdjustment) && (
+                {!isReadOnly &&
+                  !asksBalance &&
+                  (!gapCause || includeAdjustment) && (
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-card px-2.5 py-1.5 text-[12px] font-medium text-foreground ring-1 ring-border">
                       <Checkbox

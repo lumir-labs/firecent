@@ -171,7 +171,8 @@ Statement extraction rules (when user attaches PDF, Excel, CSV, or image of a ba
 4. Account selection:
    - Pass \`accountId\` ONLY if you are confident which org account matches (exact last 4 digits, unmistakable name, or user explicitly named it / active pending draft in this thread).
    - If uncertain or ambiguous, set \`accountId: null\` — the server will store your extraction and display an interactive Account Picker UI component without needing to re-read the file!
-   - Balances and totals must be printed in the document. If one is not, leave it null; never work it out.
+   - A photo or message sent with a spreadsheet usually shows the balance of that same account: put it in \`closingBalance\` ("saldo actual") of the spreadsheet, in one single call.
+   - Balances and totals must be printed in the document or written by the user. If one is not, leave it null; never work it out.
 5. Spreadsheets marked as already read by the server: do not send \`transactions\`. Send the metadata, the exact \`sourceFileName\`, and \`merchants\` with one item per numbered line.
 6. If \`stage_statement_extraction\` returns \`status: "EXTRACTION_MISMATCH"\`, re-check ONLY the specific section (charges or credits) mentioned in the server's diff to locate the missed/duplicated row in the document and call \`stage_statement_extraction\` once more with the corrected list.
 `;
@@ -712,6 +713,15 @@ export function buildDeterministicReconcileMessage(
       es
         ? `El balance proyectado (${formatMoneySimple(summary.projectedBalanceMinor, c)}) no cuadra con el cierre del estado de cuenta (${formatMoneySimple(summary.statementClosingBalanceMinor, c)}): hay una diferencia de **${formatMoneySimple(summary.discrepancyMinor, c)}**.${cause ?? " Puede que falte un estado de cuenta anterior — puedes subirlo aquí mismo para unirlo, o abrir la revisión e importar así."}`
         : `Projected balance (${formatMoneySimple(summary.projectedBalanceMinor, c)}) differs from statement closing balance (${formatMoneySimple(summary.statementClosingBalanceMinor, c)}) by **${formatMoneySimple(summary.discrepancyMinor, c)}**.${cause ?? " An earlier statement may be missing — upload it right here to bridge the gap, or review and import as-is."}`,
+    );
+  }
+
+  if (summary.status === "NO_CLOSING_BALANCE" && summary.selectedCount > 0) {
+    const after = formatMoneySimple(summary.projectedBalanceMinor, c);
+    parts.push(
+      es
+        ? `Al importarlas, la cuenta quedará en **${after}**. No encontré el saldo de tu banco en lo que enviaste: si es ese, cuadra; si no, escríbemelo y busco la diferencia.`
+        : `After importing them, the account will be at **${after}**. I didn't find your bank's balance in what you sent: if it is that one, it matches; if not, tell me and I'll look for the difference.`,
     );
   }
 
@@ -2072,6 +2082,14 @@ async function stageStatement(ctx: {
       sheet,
       readMerchantHints(ctx.args.merchants),
       (account?.type ?? extract.accountTypeHint) === "CREDIT_CARD",
+      ctx.attachments.some((a) => a.images?.length)
+        ? null
+        : [
+            ctx.message,
+            ...ctx.attachments
+              .filter((a) => !ctx.sheets.has(a.name))
+              .map((a) => a.textContent ?? ""),
+          ].join("\n"),
     );
   }
   extract = {

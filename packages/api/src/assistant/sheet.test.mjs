@@ -65,6 +65,16 @@ describe("statement spreadsheets", () => {
     assert.equal(extract.transactions[3].payeeId, 7);
     assert.deepEqual([extract.transactions[4].direction, extract.transactions[4].type], ["IN", "TRANSFER"]);
 
+    // The balance can come in a photo sent along with the spreadsheet.
+    const photo = (text) =>
+      applySheet({ balanceConvention: "SIGNED", closingBalance: 2013.03, transactions: [] }, reading, new Map(), true, text).closingBalance;
+    assert.equal(photo("Saldo actual: $2,013.03"), 2013.03);
+    assert.equal(photo(null), 2013.03);
+    // Even when the model forgets to pass it.
+    assert.equal(applySheet({ balanceConvention: "SIGNED", transactions: [] }, reading, new Map(), true, "Saldo actual: $2,013.03").closingBalance, 2013.03);
+    assert.equal(applySheet({ balanceConvention: "SIGNED", closingBalance: 2088.46, transactions: [] }, reading, new Map(), true, "Saldo al último corte: $2,088.46\nSaldo actual: $2,013.03").closingBalance, 2013.03);
+    assert.equal(photo("Saldo al corte: $2,088.46"), null);
+
     const { rows, summary } = runDeterministicReconciliation({
       account: { id: 1, name: "Gold", type: "CREDIT_CARD", currency: "USD", color: null, last4: null },
       currentDbBalanceMinor: -189771 + 4295 + 720 - 4332,

@@ -73,6 +73,18 @@ export function mentionsAmount(text: string, amount: number): boolean {
   });
 }
 
+/** "Saldo actual: $2,013.03". Null when missing, or when several differ. */
+export function parseCurrentBalance(text: string): number | null {
+  const found = new Set<number>();
+  for (const m of text.matchAll(
+    /(?:saldo actual|current balance)[^\d\n]{0,24}(\d[\d.,]*)/gi,
+  )) {
+    const n = parseSheetNumber(m[1]!.replace(/[.,]+$/, ""));
+    if (n != null) found.add(n);
+  }
+  return found.size === 1 ? [...found][0]! : null;
+}
+
 type DayParts = { a: number; b: number; year: number; iso: boolean };
 
 function dayParts(raw: string): DayParts | null {
@@ -261,6 +273,11 @@ export function applySheet(
   reading: SheetReading,
   hints: Map<number, MerchantHint>,
   isCard: boolean,
+  /**
+   * The message and the other files, where a balance can also be. Null when one
+   * of them is an image only the model has seen.
+   */
+  otherText: string | null = "",
 ): RawStatementExtract {
   const position = new Map(
     sheetMerchants(reading.rows).map((m, i) => [m.key, i + 1]),
@@ -291,7 +308,7 @@ export function applySheet(
     };
   });
 
-  // A balance has to be written in the file; models also make them up.
+  // A balance has to be written somewhere; models also make them up.
   const printed = new Set(
     [
       ...reading.otherLines.flatMap((l) => l.split("\t")).map(parseSheetNumber),
@@ -299,7 +316,12 @@ export function applySheet(
     ].flatMap((n) => (n == null ? [] : [Math.round(Math.abs(n) * 100)])),
   );
   const ifPrinted = (n: number | null | undefined) =>
-    n != null && printed.has(Math.round(Math.abs(n) * 100)) ? n : null;
+    n != null &&
+    (otherText == null ||
+      printed.has(Math.round(Math.abs(n) * 100)) ||
+      mentionsAmount(otherText, n))
+      ? n
+      : null;
   const dates = reading.rows.map((r) => r.date).sort();
   return {
     ...extract,
@@ -307,7 +329,9 @@ export function applySheet(
     periodFrom: dates[0],
     periodTo: dates.at(-1),
     openingBalance: null,
-    closingBalance: ifPrinted(extract.closingBalance),
+    // Models confuse it with the balance at the last cutoff.
+    closingBalance:
+      parseCurrentBalance(otherText ?? "") ?? ifPrinted(extract.closingBalance),
     availableBalance: ifPrinted(extract.availableBalance),
     // Nothing to check the reading against: no row was copied by a model.
     statementTotalCharges: null,
