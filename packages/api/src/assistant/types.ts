@@ -46,6 +46,8 @@ export const rawExtractedTransactionSchema = z.object({
   spendingNature: z.enum(["DEBO", "NECESITO", "QUIERO"]).nullish(),
   note: z.string().trim().max(300).nullish(),
   runningBalance: z.number().finite().nullish(),
+  /** Set by the server: another row of the same file undoes this one. */
+  offsets: z.boolean().nullish(),
 });
 
 export type RawExtractedTransaction = z.infer<typeof rawExtractedTransactionSchema>;
@@ -90,6 +92,8 @@ export const rawStatementExtractSchema = z.object({
     .enum(["SIGNED", "CREDIT_DEBT_POSITIVE"])
     .default("SIGNED"),
   transactions: z.array(rawExtractedTransactionSchema).max(600),
+  /** Set by the server: the rows were read by code, not copied by a model. */
+  readByCode: z.boolean().nullish(),
 });
 
 export type RawStatementExtract = z.infer<typeof rawStatementExtractSchema>;
@@ -140,6 +144,8 @@ export type ReconciledRow = {
    * a duplicate. Only worth showing when it explains why the balance is off.
    */
   similarRecord?: SimilarRecord | null;
+  /** Another row undoes this one, so both start unticked. */
+  offsets?: boolean;
 };
 
 export type SimilarRecord = { id: number; date: string; label: string };

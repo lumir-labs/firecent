@@ -11,6 +11,14 @@ import { debtsRouter } from "../routers/debts";
 import { recordsRouter } from "../routers/records";
 import { recurringRouter } from "../routers/recurring";
 import type { AiToolDefinition } from "./ai";
+import { checkAgainstStatement, suspectsFor, type LedgerRow } from "./balance-check";
+import {
+  applyAvailableBalance,
+  mergeAndDedupStatements,
+  rawTxToSignedMinor,
+  toFirecentSignedBalanceMinor,
+} from "./reconciliation";
+import { mentionsAmount } from "./sheet";
 import {
   isSameName,
   matchNames,
@@ -21,7 +29,11 @@ import {
   toMinor,
   toNumber,
 } from "./search";
-import type { AssistantRecordItem, AssistantUiBlock } from "./types";
+import type {
+  AssistantRecordItem,
+  AssistantUiBlock,
+  ProposalPayload,
+} from "./types";
 
 const MINOR_UNIT = 100;
 const MAX_WRITES_PER_RUN = 15;
@@ -150,6 +162,27 @@ export const CHAT_READ_TOOLS: AiToolDefinition[] = [
       description:
         "Transfers imported without the other side yet. Shows a widget.",
       parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "check_account_balance",
+      description:
+        "Find out WHY an account does not match the bank. Compares it row by row with the last statement the user sent for it and returns what is missing, what is extra, wrong signs and how much each explains. Use it whenever the user says a balance is off, does not add up, or asks to square or reconcile an account.",
+      parameters: {
+        type: "object",
+        properties: {
+          accountId: nullable(
+            "integer",
+            "Account id from the context. Omit it to use the account of this conversation",
+          ),
+          bankBalance: nullable(
+            "number",
+            "Only if the user wrote the balance their bank shows; copy it as is (on a card, the debt as a positive number). The difference they mention is NOT the balance. Never work it out: omit it and the one in the statement is used",
+          ),
+        },
+      },
     },
   },
 ];
@@ -305,6 +338,8 @@ export async function runChatTool(
         return await getRecurring(ctx);
       case "list_unmatched_transfers":
         return await listUnmatchedTransfers(ctx);
+      case "check_account_balance":
+        return await checkAccountBalance(args, ctx);
       case "create_record":
         return await saveRecord(args, ctx, null);
       case "update_created_record":
@@ -930,6 +965,270 @@ async function getRecurring(ctx: ChatToolContext): Promise<ToolOutcome> {
         frequency: i.frequency,
         account: i.accountName,
       })),
+    },
+  };
+}
+
+async function checkAccountBalance(
+  args: Record<string, unknown>,
+  ctx: ChatToolContext,
+): Promise<ToolOutcome> {
+  const es = ctx.locale === "es";
+  let accountId = toNumber(args.accountId);
+  if (accountId == null) {
+    const thread = await db.assistantThread.findFirst({
+      where: { id: ctx.threadId, organizationId: ctx.orgId },
+      select: { activeAccountId: true },
+    });
+    accountId = thread?.activeAccountId ?? null;
+  }
+  const account = accountId
+    ? await db.bankAccount.findFirst({
+        where: { id: accountId, organizationId: ctx.orgId, deletedAt: null },
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          currency: true,
+          creditLimit: true,
+        },
+      })
+    : null;
+  if (!account) return { result: { error: "Ask the user which account it is." } };
+
+  const [userMessages, records, proposals] = await Promise.all([
+    db.assistantMessage.findMany({
+      where: {
+        threadId: ctx.threadId,
+        role: "USER",
+        thread: { organizationId: ctx.orgId },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 15,
+      select: { content: true },
+    }),
+    db.record.findMany({
+      where: { organizationId: ctx.orgId, accountId: account.id, deletedAt: null },
+      orderBy: [{ recordDate: "desc" }, { id: "desc" }],
+      select: recordSelect,
+    }),
+    db.assistantProposal.findMany({
+      where: {
+        organizationId: ctx.orgId,
+        userId: ctx.caller.session?.user.id,
+        accountId: account.id,
+        status: { in: ["PENDING", "APPLIED"] },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: { threadId: true, payload: true },
+    }),
+  ]);
+
+  const byId = new Map(records.map((r) => [r.id, r]));
+  const ledger: LedgerRow[] = records.map((r) => ({
+    id: r.id,
+    date: r.recordDate ? r.recordDate.toISOString().slice(0, 10) : null,
+    amountMinor: r.amount,
+    label:
+      r.payee?.name ||
+      r.note ||
+      (r.category ? categoryName(r.category, ctx.locale) : account.name),
+  }));
+  const firecentMinor = ledger.reduce((s, r) => s + r.amountMinor, 0);
+
+  // The latest statement of this conversation, or else of any other.
+  const statements = proposals
+    .map((p) => ({
+      here: p.threadId === ctx.threadId,
+      extracts: (p.payload as unknown as ProposalPayload).extracts ?? [],
+    }))
+    .filter((p) => p.extracts.some((e) => e.transactions.length > 0));
+  const chosen = statements.find((s) => s.here) ?? statements[0] ?? null;
+  const merged = chosen
+    ? mergeAndDedupStatements(
+        chosen.extracts.map((e) => applyAvailableBalance(e, account)),
+      )
+    : null;
+
+  // Models add up a balance nobody gave: only one the user wrote counts.
+  const claimed = toNumber(args.bankBalance);
+  const said =
+    claimed != null &&
+    userMessages.some((m) => mentionsAmount(m.content, claimed))
+      ? claimed
+      : null;
+  const closingMinor =
+    merged?.closingBalance != null
+      ? toFirecentSignedBalanceMinor(
+          merged.closingBalance,
+          account.type,
+          merged.closingConvention,
+        )
+      : null;
+  const bankMinor =
+    said != null
+      ? // People say what they owe as a positive number.
+        Math.round(said * MINOR_UNIT) *
+        (account.type === "CREDIT_CARD" && said > 0 ? -1 : 1)
+      : closingMinor;
+
+  const fmt = (minor: number) => {
+    const text = money(Math.abs(minor) / MINOR_UNIT, account.currency);
+    return minor < 0 ? `-${text}` : text;
+  };
+  const differenceMinor = bankMinor != null ? bankMinor - firecentMinor : null;
+  const show = (title: string, ids: number[]) => {
+    const items = ids.flatMap((id) => (byId.has(id) ? [toItem(byId.get(id)!)] : []));
+    if (items.length === 0) return;
+    ctx.showBlock({
+      type: "record_list",
+      title,
+      filters: [account.name],
+      items: items.slice(0, 25),
+      near: [],
+      byAmount: false,
+      total: items.length,
+      totals: [],
+      href: `/transactions?period=all&account=${account.id}`,
+    });
+  };
+  const base = {
+    account: account.name,
+    firecentBalance: fmt(firecentMinor),
+    bankBalance: bankMinor != null ? fmt(bankMinor) : null,
+    difference: differenceMinor != null ? fmt(differenceMinor) : null,
+  };
+  const detail =
+    differenceMinor == null
+      ? account.name
+      : differenceMinor === 0
+        ? es
+          ? "Cuadra exacto"
+          : "Matches exactly"
+        : es
+          ? `Diferencia ${fmt(differenceMinor)}`
+          : `Difference ${fmt(differenceMinor)}`;
+
+  if (!merged) {
+    if (differenceMinor == null) {
+      return {
+        detail,
+        result: {
+          ...base,
+          instruction:
+            "There is no statement for this account yet. Ask for the balance the bank shows and for its statement, better as Excel or CSV.",
+        },
+      };
+    }
+    const suspects = suspectsFor(ledger, differenceMinor).slice(0, 10);
+    show(
+      es ? "Posibles causas" : "Possible causes",
+      suspects.map((s) => s.record.id),
+    );
+    return {
+      detail,
+      result: {
+        ...base,
+        possibleCauses: suspects.map((s) => ({
+          reason: s.reason,
+          date: s.record.date,
+          amount: fmt(s.record.amountMinor),
+          what: s.record.label,
+        })),
+        instruction:
+          differenceMinor === 0
+            ? "It matches to the cent. Say so."
+            : "Without a statement only a single wrong record can be spotted: present these as possibilities, never as the cause. A missing record cannot be seen here, so ask for the statement, better as Excel or CSV, to compare row by row.",
+      },
+    };
+  }
+
+  const check = checkAgainstStatement(
+    merged.mergedRows.map(({ tx }) => ({
+      date: tx.date,
+      amountMinor: rawTxToSignedMinor(tx),
+      description: tx.description,
+      offsets: tx.offsets,
+    })),
+    ledger,
+  );
+  // A balance taken after the statement already includes the later records.
+  const withAfter = check.explainedMinor - check.afterMinor;
+  const countsAfter =
+    differenceMinor !== check.explainedMinor &&
+    (differenceMinor === withAfter || bankMinor === closingMinor);
+  const explainedMinor = countsAfter ? withAfter : check.explainedMinor;
+  const unexplainedMinor =
+    differenceMinor != null ? differenceMinor - explainedMinor : null;
+  const readByCode = merged.orderedExtracts.every((e) => e.readByCode);
+  show(
+    es ? "Para revisar en Firecent" : "To review in Firecent",
+    [
+      ...check.wrongSign.map((w) => w.record.id),
+      ...check.extra.map((r) => r.id),
+      ...(countsAfter ? check.after.map((r) => r.id) : []),
+    ],
+  );
+  const row = (r: { date: string | null; amountMinor: number }, what: string) => ({
+    date: r.date,
+    amount: fmt(r.amountMinor),
+    what,
+  });
+  return {
+    detail,
+    result: {
+      ...base,
+      statement: {
+        files: merged.sourceFiles,
+        from: merged.periodFrom,
+        to: merged.periodTo,
+        rows: merged.mergedRows.length,
+        reading: readByCode
+          ? "EXACT: read by code"
+          : "MAY HAVE ERRORS: transcribed from an image or PDF, it can have skipped rows or wrong signs",
+      },
+      rowsThatMatch: check.matched,
+      missingInFirecent: check.missing.slice(0, 40).map((m) => ({
+        ...row(m, m.description),
+        type: m.amountMinor < 0 ? "went out" : "came in",
+        ...(m.similar
+          ? { maybeAlreadyRecordedOn: m.similar.date, as: m.similar.label }
+          : {}),
+      })),
+      missingCount: check.missing.length,
+      onlyInFirecent: check.extra.slice(0, 40).map((r) => row(r, r.label)),
+      wrongSignInFirecent: check.wrongSign.map((w) => ({
+        ...row(w.record, w.record.label),
+        bankSays: fmt(w.bank.amountMinor),
+      })),
+      afterTheStatement: countsAfter
+        ? check.after.slice(0, 20).map((r) => row(r, r.label))
+        : [],
+      recordedOnAnotherDate: check.otherDate.map((o) => ({
+        ...row(o.record, o.record.label),
+        bankDate: o.bank.date,
+      })),
+      rowsThatCancelOut: check.offsetting,
+      explained: fmt(explainedMinor),
+      unexplained: unexplainedMinor != null ? fmt(unexplainedMinor) : null,
+      instruction: [
+        "Tell the user the difference and exactly which rows cause it, with date and amount: this list is not on screen, so here you may use bullets.",
+        unexplainedMinor === 0
+          ? "These rows explain the whole difference to the cent: say it plainly."
+          : unexplainedMinor != null
+            ? "Say how much stays unexplained. It comes from before the statement, or from rows it lacks: suggest the previous statement. Never invent a cause."
+            : "The bank balance is unknown: ask for it.",
+        readByCode
+          ? ""
+          : "Warn that the reading may be wrong and ask for the Excel or CSV before correcting anything.",
+        check.missing.length > 0 && readByCode
+          ? "Offer to record the missing rows. If the user agrees, save one record per row with those exact dates and amounts."
+          : "",
+        "Do not suggest a balance adjustment while there are rows to fix.",
+      ]
+        .filter(Boolean)
+        .join(" "),
     },
   };
 }

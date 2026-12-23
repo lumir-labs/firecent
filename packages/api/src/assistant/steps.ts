@@ -38,6 +38,11 @@ const COPY: Record<string, { es: [string, string]; en: [string, string]; icon: A
     en: ["Looking for unmatched transfers", "Looked for unmatched transfers"],
     icon: "transfer",
   },
+  check_account_balance: {
+    es: ["Comparando la cuenta con el banco", "Comparó la cuenta con el banco"],
+    en: ["Comparing the account with the bank", "Compared the account with the bank"],
+    icon: "document",
+  },
   create_record: {
     es: ["Creando el movimiento", "Creó el movimiento"],
     en: ["Creating the transaction", "Created the transaction"],

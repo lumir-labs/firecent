@@ -195,6 +195,15 @@ export function StatementReviewSheet({
     [rows, query.data?.runningBalanceLedger, liveSummary],
   );
 
+  // The rows do not add up to the totals the document prints.
+  const badReading = Boolean(
+    liveSummary?.internalAudit && !liveSummary.internalAudit.ok,
+  );
+  const [checkedProposalId, setCheckedProposalId] = useState<string | null>(
+    null,
+  );
+  const readingChecked = checkedProposalId === proposalId;
+
   const [fromBank, setFromBank] = useState(false);
   const closingMinor = liveSummary?.statementClosingBalanceMinor ?? null;
   const bankBalances = useMemo(
@@ -422,7 +431,10 @@ export function StatementReviewSheet({
   };
 
   const selectAllNew = () =>
-    setRows((prev) => prev.map((r) => ({ ...r, selected: !r.isDuplicate })));
+    setRows((prev) => prev.map((r) => ({
+        ...r,
+        selected: !r.isDuplicate && !r.offsets,
+      })));
   const deselectAll = () =>
     setRows((prev) => prev.map((r) => ({ ...r, selected: false })));
 
@@ -565,6 +577,31 @@ export function StatementReviewSheet({
               ))}
             </div>
 
+            {badReading && !isReadOnly && (
+              <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-[12px]">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                  <div>
+                    <p className="font-semibold text-destructive">
+                      {t("review.badReadingTitle")}
+                    </p>
+                    <p className="mt-0.5 text-foreground/80">
+                      {t("review.badReadingHint")}
+                    </p>
+                  </div>
+                </div>
+                <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg bg-card px-2.5 py-1.5 font-medium text-foreground ring-1 ring-border sm:inline-flex sm:min-h-8">
+                  <Checkbox
+                    checked={readingChecked}
+                    onCheckedChange={(v) =>
+                      setCheckedProposalId(v ? proposalId : null)
+                    }
+                  />
+                  <span>{t("review.badReadingConfirm")}</span>
+                </label>
+              </div>
+            )}
+
             {/* Balance status banner */}
             {isMatched && (
               <div className="flex items-center gap-2 rounded-xl bg-positive/10 px-3 py-2 text-[12px] font-medium text-positive">
@@ -573,7 +610,10 @@ export function StatementReviewSheet({
               </div>
             )}
 
-            {isGap && liveSummary.discrepancyMinor != null && (
+            {/* A misread document explains the gap before anything else does */}
+            {isGap &&
+              !(badReading && !readingChecked && !isReadOnly) &&
+              liveSummary.discrepancyMinor != null && (
               <div className="space-y-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-[12px]">
                 <div className="flex items-start gap-2 text-warning">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -1040,6 +1080,8 @@ export function StatementReviewSheet({
                     formatDay(locale, row.date),
                     row.isDuplicate
                       ? t("review.alreadyRecorded")
+                      : row.offsets
+                      ? t("review.offsets")
                       : row.type !== "TRANSFER"
                         ? activeCat
                           ? localizeCategoryName(activeCat, locale)
@@ -1139,6 +1181,11 @@ export function StatementReviewSheet({
                           <span className="text-[13px] font-semibold text-foreground">
                             {row.description}
                           </span>
+                          {row.offsets && !row.isDuplicate && (
+                            <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              {t("review.offsets")}
+                            </span>
+                          )}
                           {row.isDuplicate &&
                             (row.duplicateRecordId != null ? (
                               <button
@@ -1596,6 +1643,7 @@ export function StatementReviewSheet({
                   type="button"
                   disabled={
                     applyMutation.isPending ||
+                    (badReading && !readingChecked) ||
                     (selectedCount === 0 && !includeAdjustment)
                   }
                   onClick={() => {

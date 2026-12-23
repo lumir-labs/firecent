@@ -820,7 +820,8 @@ export function runDeterministicReconciliation(input: {
 
       return {
         uid,
-        selected: !isDuplicate,
+        selected: !isDuplicate && !tx.offsets,
+        offsets: Boolean(tx.offsets),
         sourceStatementIndex,
         date: tx.date,
         time: tx.time ?? null,
@@ -851,6 +852,18 @@ export function runDeterministicReconciliation(input: {
       };
     },
   );
+
+  // One half already recorded: the other half is needed to undo it.
+  for (const row of rows) {
+    if (!row.offsets || row.isDuplicate) continue;
+    row.selected = rows.some(
+      (o) =>
+        o.offsets &&
+        o.isDuplicate &&
+        o.date === row.date &&
+        o.amountMinor === -row.amountMinor,
+    );
+  }
 
   const statementOpeningBalanceMinor =
     merged.openingBalance != null
